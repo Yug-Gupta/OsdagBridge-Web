@@ -78,6 +78,7 @@ export const LogDock: React.FC = () => {
           onScroll={handleScroll}
           id="textEdit"
           role="log"
+          className="log-content"
           aria-live="polite"
           aria-label="Design log messages"
           className="flex-1 overflow-y-auto py-1 px-1.5 bg-log text-log-text font-mono text-xs leading-[1.45] border-t border-l border-r border-log-border border-b-0 rounded-t whitespace-pre-wrap break-words select-text box-border m-0 min-h-0"
