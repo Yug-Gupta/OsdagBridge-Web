@@ -51,18 +51,32 @@ export const OutputDock: React.FC = () => {
     setDesignLoadCase,
     dcrValues,
     requireDesignCheck,
+    showInputErrorDialog,
     setSteelDesignModalOpen,
     setTransverseDesignModalOpen,
     setDeckDesignModalOpen,
     setGenerateResultsModalOpen,
     setReportModalOpen,
+    analysisMembers,
+    designMembers,
+    analysisLoadCases,
+    designLoadCases,
   } = useBridgeStore();
 
   const isDesignAvailable = requireDesignCheck();
-  const girderItems = Array.from({ length: 4 }, (_, i) => `G${i + 1}`);
 
   const isSuperstructureCollapsed = Boolean(outputCollapsedSections['superstructure']);
   const isSubstructureCollapsed = Boolean(outputCollapsedSections['substructure']);
+
+  // Warn user if design hasn't been run yet
+  const requireDesign = (action: () => void) => {
+    if (!requireDesignCheck()) {
+      showInputErrorDialog('Please run the design first.', undefined, 'Run Design');
+      return;
+    }
+    action();
+  };
+  void requireDesign; // kept for compatibility; buttons use isDesignAvailable directly
 
   return (
     <div className="osdag-output-dock flex w-full md:w-auto h-auto md:h-full max-h-[42vh] md:max-h-none relative z-10 shrink-0">
@@ -177,9 +191,8 @@ export const OutputDock: React.FC = () => {
                             aria-label="Analysis Member"
                           >
                             <option value="" className="bg-input text-main">-</option>
-                            <option value="All" className="bg-input text-main">All</option>
-                            {girderItems.map((g) => (
-                              <option key={g} value={g} className="bg-input text-main">{g}</option>
+                            {(analysisMembers ?? []).map((m) => (
+                              <option key={m} value={m} className="bg-input text-main">{m}</option>
                             ))}
                           </select>
                         </div>
@@ -196,10 +209,9 @@ export const OutputDock: React.FC = () => {
                             aria-label="Analysis Load Case"
                           >
                             <option value="" className="bg-input text-main">-</option>
-                            <option value="1.35 DL + 1.5 LL" className="bg-input text-main">1.35 DL + 1.5 LL</option>
-                            <option value="1.0 DL + 1.0 LL" className="bg-input text-main">1.0 DL + 1.0 LL</option>
-                            <option value="0.9 DL + 1.5 LL" className="bg-input text-main">0.9 DL + 1.5 LL</option>
-                            <option value="Design Envelope" className="bg-input text-main">Design Envelope</option>
+                            {(analysisLoadCases ?? []).map((lc) => (
+                              <option key={lc} value={lc} className="bg-input text-main">{lc}</option>
+                            ))}
                           </select>
                         </div>
 
@@ -296,8 +308,8 @@ export const OutputDock: React.FC = () => {
                             aria-label="Design Member"
                           >
                             <option value="" className="bg-input text-main">-</option>
-                            {girderItems.map((g) => (
-                              <option key={g} value={g} className="bg-input text-main">{g}</option>
+                            {(designMembers ?? []).map((m) => (
+                              <option key={m} value={m} className="bg-input text-main">{m}</option>
                             ))}
                           </select>
                         </div>
@@ -314,9 +326,9 @@ export const OutputDock: React.FC = () => {
                             aria-label="Design Load Case"
                           >
                             <option value="" className="bg-input text-main">-</option>
-                            <option value="Design Envelope" className="bg-input text-main">Design Envelope</option>
-                            <option value="1.35 DL + 1.5 LL" className="bg-input text-main">1.35 DL + 1.5 LL</option>
-                            <option value="1.0 DL + 1.0 LL" className="bg-input text-main">1.0 DL + 1.0 LL</option>
+                            {(designLoadCases ?? []).map((lc) => (
+                              <option key={lc} value={lc} className="bg-input text-main">{lc}</option>
+                            ))}
                           </select>
                         </div>
 

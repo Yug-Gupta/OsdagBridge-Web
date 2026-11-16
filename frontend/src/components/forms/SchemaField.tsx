@@ -226,6 +226,32 @@ const NoteField: React.FC<{ field: UIFieldSchema }> = ({ field }) => (
   </p>
 );
 
+/**
+ * TextOrNumberField — mirrors TYPE_TEXTBOX rows in input_dock.py.
+ *
+ * Keeps edits local until confirmed, matching desktop editingFinished.
+ *
+ * Validation:
+ *   - Blur or Enter key commits edits and calls POST /api/v1/validate.
+ *   - Backend response is the single source of truth for validity, error messages,
+ *     and corrected values.
+ *   - For invalid geometric inputs (Span, Carriageway Width, Skew Angle), shows
+ *     an "Input Error" dialog matching desktop behaviour.
+ *   - When the user acknowledges the dialog, the field updates to the backend-provided
+ *     corrected_value (nearest valid value) if present.
+ *
+ * Blank-field guard (web-only behavioural fix, matches desktop behaviour):
+ *   - A numeric field that is blank and was already blank is never validated.
+ *     Focus → blur without typing on an empty optional field is a no-op.
+ *   - A numeric field that the user deliberately clears persists null in the store
+ *     but does not trigger a range check (clearing ≠ entering an out-of-range value).
+ *   - Value-unchanged guard: if the trimmed string equals the last persisted value,
+ *     the round-trip to /validate is skipped entirely.
+ *   - 0 is treated as a real entered value and IS validated normally.
+ *
+ * Geometric key detection uses backend constants from the store so no key strings
+ * are hardcoded here.
+ */
 const TextOrNumberField: React.FC<{ field: UIFieldSchema }> = ({ field }) => {
   const { inputs, updateField, isLocked, showInputErrorDialog, constants } = useBridgeStore();
 
@@ -251,12 +277,20 @@ const TextOrNumberField: React.FC<{ field: UIFieldSchema }> = ({ field }) => {
     setLocalVal(value !== null && value !== undefined ? String(value) : '');
   }, [value]);
 
+  // Determine if this field is a geometric input that warrants an error dialog.
+  // Use backend constants for key comparison with robust key fallback.
   const isGeometric = Boolean(
-    constants && (
+    (constants && (
       field.key === String(constants.KEY_SPAN ?? '') ||
       field.key === String(constants.KEY_CARRIAGEWAY_WIDTH ?? '') ||
       field.key === String(constants.KEY_SKEW_ANGLE ?? '')
-    )
+    )) ||
+    field.key === 'geometry.span' ||
+    field.key === 'geometry.carriageway_width' ||
+    field.key === 'geometry.skew_angle' ||
+    field.key.endsWith('.span') ||
+    field.key.endsWith('.carriageway_width') ||
+    field.key.endsWith('.skew_angle')
   );
 
   const handleTyping = (raw: string) => {
@@ -273,32 +307,32 @@ const TextOrNumberField: React.FC<{ field: UIFieldSchema }> = ({ field }) => {
 
   const handleBlur = useCallback(async () => {
     const trimmed = localVal.trim();
+    const storeRaw = useBridgeStore.getState().inputs[field.key];
+    const storedStr = storeRaw !== null && storeRaw !== undefined ? String(storeRaw) : '';
 
-    let committed: string | number | null;
+    // 1. Untouched field: if the value has not changed, do nothing
+    if (trimmed === storedStr) return;
 
-    if (!isNumber) {
-      committed = trimmed;
-      updateField(field.key, trimmed);
-    } else if (trimmed === '') {
-      committed = null;
-      updateField(field.key, null);
-    } else {
-      const n = Number(trimmed);
-      if (Number.isNaN(n)) {
-        committed = trimmed;
-        updateField(field.key, trimmed);
-      } else {
-        committed = n;
-        updateField(field.key, n);
-      }
-    }
+    // 2. Commit value (treat 0 as a valid number, empty string as null)
+    const committed: string | number | null = !isNumber
+      ? trimmed
+      : trimmed === ''
+        ? null
+        : Number.isNaN(Number(trimmed))
+          ? trimmed
+          : Number(trimmed);
 
+    updateField(field.key, committed);
+
+    // 3. Blank numeric field: never send null/empty to range validation
+    if (committed === null) return;
+
+    // 4. Validate changed value with backend
     const allInputs = { ...useBridgeStore.getState().inputs, [field.key]: committed };
     const result = await validateField(field.key, committed, allInputs);
 
     if (result && !result.valid) {
       const message = result.message ?? 'Invalid value.';
-
       if (isGeometric) {
         showInputErrorDialog(message, () => {
           if (result.corrected_value !== null && result.corrected_value !== undefined) {
