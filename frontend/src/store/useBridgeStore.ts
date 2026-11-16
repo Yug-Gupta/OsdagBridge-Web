@@ -24,6 +24,7 @@ import {
   type MaterialDialogSelection,
 } from '../services/materialInputs';
 import {
+  apiClient,
   fetchConstants as apiFetchConstants,
   fetchBasicSchema,
   fetchSteelMaterials,
@@ -31,6 +32,7 @@ import {
   type ConcreteMaterial,
   type SteelMaterial,
 } from '../services/api';
+import { getInitialMockDesignResults } from '../mock/mockOutputData';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -93,6 +95,11 @@ interface BridgeState {
   dcrValues: Record<string, number> | null;
   /** Null until a design run has completed and returned results. */
   srcValues: Record<string, number> | null;
+  analysisMembers: string[];
+  designMembers: string[];
+  analysisLoadCases: string[];
+  designLoadCases: string[];
+  designRan: boolean;
 
   // ── Log dock ───────────────────────────────────────────────────────────────
   isLogDockOpen: boolean;
@@ -106,7 +113,14 @@ interface BridgeState {
 
   // ── Input Error Dialog ─────────────────────────────────────────────────────
   /** Mirrors desktop CustomMessageBox; title defaults to "Input Error", type to "warning". */
-  inputErrorDialog: { message: string; onOk: () => void; title?: string; type?: MessageBoxType } | null;
+  inputErrorDialog: { message: string; onOk?: () => void; title?: string; type?: MessageBoxType } | null;
+
+  // ── Output modal visibility ────────────────────────────────────────────────
+  isSteelDesignModalOpen: boolean;
+  isTransverseDesignModalOpen: boolean;
+  isDeckDesignModalOpen: boolean;
+  isGenerateResultsModalOpen: boolean;
+  isReportModalOpen: boolean;
 
   // ── Actions ────────────────────────────────────────────────────────────────
   fetchConstants: () => Promise<void>;
@@ -132,10 +146,11 @@ interface BridgeState {
   setLocationModalOpen: (open: boolean) => void;
   showInputErrorDialog: (
     message: string,
-    onOk: () => void,
-    options?: { title?: string; type?: MessageBoxType },
+    onOk?: () => void,
+    optionsOrTitle?: { title?: string; type?: MessageBoxType } | string,
   ) => void;
   dismissInputErrorDialog: () => void;
+  setDesignResults: (data: any) => void;
 
   // UI-only no-ops (kept so existing JSX references compile)
   saveInputs: () => void;
@@ -169,6 +184,16 @@ interface BridgeState {
 let constantsPromise: Promise<BridgeConstants> | null = null;
 let materialCataloguePromise: Promise<MaterialCatalogue> | null = null;
 
+// Initial mock output dataset for Output Dock and summary modals
+const initialMock = getInitialMockDesignResults();
+const initialFilteredLoadCases = initialMock.load_cases.filter(
+  (lc) => !lc.toLowerCase().includes('at global position')
+);
+const initialAnalysisMembers = ['All', ...initialMock.member_ids];
+const initialDesignMembers = [...initialMock.member_ids];
+const initialAnalysisLoadCases = [...initialFilteredLoadCases];
+const initialDesignLoadCases = [...initialFilteredLoadCases, 'Design Envelope'];
+
 export const useBridgeStore = create<BridgeState>((set, get) => ({
   // ── Backend constants ──────────────────────────────────────────────────────
   constants: null,
@@ -193,15 +218,27 @@ export const useBridgeStore = create<BridgeState>((set, get) => ({
   isLocked: false,
   collapsedContainers: {},
 
-  // ── Output dock (defaults to null before design run) ──────────────────────
+  // ── Output dock (defaults populated from mock data provider) ─────────────
   outputCollapsedSections: {},
-  analysisMember: null,
-  analysisLoadCase: null,
+  analysisMember: 'All',
+  analysisLoadCase: initialAnalysisLoadCases[0] ?? null,
   analysisForce: null,
   analysisDisplayOptions: {},
-  designMember: null,
-  designLoadCase: null,
-  dcrValues: null,
+  designMember: initialDesignMembers[0] ?? null,
+  designLoadCase: 'Design Envelope',
+  dcrValues: initialMock.dcr_values,
+  analysisMembers: initialAnalysisMembers,
+  designMembers: initialDesignMembers,
+  analysisLoadCases: initialAnalysisLoadCases,
+  designLoadCases: initialDesignLoadCases,
+  designRan: true,
+
+  // ── Output modal state ─────────────────────────────────────────────────────
+  isSteelDesignModalOpen: false,
+  isTransverseDesignModalOpen: false,
+  isDeckDesignModalOpen: false,
+  isGenerateResultsModalOpen: false,
+  isReportModalOpen: false,
 
   // ── Log dock (static) ─────────────────────────────────────────────────────
   isLogDockOpen: true,
@@ -400,28 +437,108 @@ export const useBridgeStore = create<BridgeState>((set, get) => ({
 
   setLocationModalOpen: (isLocationModalOpen) => set({ isLocationModalOpen }),
 
-  showInputErrorDialog: (message, onOk, options) => set({ inputErrorDialog: { message, onOk, ...options } }),
+  showInputErrorDialog: (message, onOk, optionsOrTitle) => {
+    const opts = typeof optionsOrTitle === 'string'
+      ? { title: optionsOrTitle }
+      : (optionsOrTitle ?? {});
+    set({ inputErrorDialog: { message, onOk, ...opts } });
+  },
   dismissInputErrorDialog: () => set({ inputErrorDialog: null }),
+
+  setDesignResults: (data: any) => {
+    if (!data) return;
+
+    const rawMembers: unknown[] =
+      data.member_ids ??
+      data.members ??
+      data.memberIds ??
+      data.girder_members ??
+      data.girders ??
+      [];
+    const memberIds = Array.isArray(rawMembers) ? rawMembers.map(String) : [];
+
+    const rawLoadCases: unknown[] =
+      data.load_cases ??
+      data.loadcases ??
+      data.loadCases ??
+      data.available_loadcases ??
+      data.availableLoadcases ??
+      data.load_combinations ??
+      [];
+    const loadcasesList = Array.isArray(rawLoadCases) ? rawLoadCases.map(String) : [];
+
+    // Filter only entries not containing "at global position" (matching desktop)
+    const filteredLoadCases = loadcasesList.filter(
+      (lc) => !lc.toLowerCase().includes('at global position')
+    );
+
+    const analysisMembers = ['All', ...memberIds];
+    const designMembers = [...memberIds];
+    const analysisLoadCases = [...filteredLoadCases];
+    const designLoadCases = [...filteredLoadCases, 'Design Envelope'];
+
+    set({
+      designRan: true,
+      analysisMembers,
+      designMembers,
+      analysisLoadCases,
+      designLoadCases,
+      analysisMember: 'All',
+      analysisLoadCase: analysisLoadCases[0] ?? null,
+      designMember: designMembers[0] ?? null,
+      designLoadCase: 'Design Envelope',
+      ...(data.dcr_values || data.dcrValues
+        ? { dcrValues: data.dcr_values ?? data.dcrValues }
+        : {}),
+    });
+  },
 
   setActiveViewportTab: (activeViewportTab) => set({ activeViewportTab }),
   toggleCrossSection: () => set((s) => ({ showCrossSection: !s.showCrossSection })),
   toggleTopView: () => set((s) => ({ showTopView: !s.showTopView })),
-  toggleCad3dView: () => {},
-  togglePlotsView: () => {},
+  toggleCad3dView: () => { },
+  togglePlotsView: () => { },
 
   // ── UI-only no-ops ────────────────────────────────────────────────────────
-  saveInputs: () => {},
-  loadInputs: () => {},
-  saveLogs: () => {},
-  export3DModel: () => {},
-  exportCadImage: () => {},
-  runDesign: () => {},
-  resetInputs: () => {},
-  setAdditionalInputsOpen: () => {},
-  setSteelDesignModalOpen: () => {},
-  setTransverseDesignModalOpen: () => {},
-  setDeckDesignModalOpen: () => {},
-  setGenerateResultsModalOpen: () => {},
-  setReportModalOpen: () => {},
-  requireDesignCheck: () => false,
+  saveInputs: () => { },
+  loadInputs: () => { },
+  saveLogs: () => { },
+  export3DModel: () => { },
+  exportCadImage: () => { },
+  runDesign: async () => {
+    try {
+      const { inputs, additionalInputs } = get();
+      let resData: any = null;
+      try {
+        const res = await apiClient.post('/design', {
+          inputs,
+          additional_inputs: additionalInputs,
+        });
+        resData = res.data;
+      } catch (err: any) {
+        if (err.response && (err.response.status === 404 || err.response.status === 405)) {
+          const resAnalyze = await apiClient.post('/analyze', {
+            ...inputs,
+            ...additionalInputs,
+          });
+          resData = resAnalyze.data;
+        } else {
+          throw err;
+        }
+      }
+      if (resData) {
+        get().setDesignResults(resData);
+      }
+    } catch (error) {
+      console.warn('Run design request failed:', error);
+    }
+  },
+  resetInputs: () => { },
+  setAdditionalInputsOpen: () => { },
+  setSteelDesignModalOpen: (isSteelDesignModalOpen) => set({ isSteelDesignModalOpen }),
+  setTransverseDesignModalOpen: (isTransverseDesignModalOpen) => set({ isTransverseDesignModalOpen }),
+  setDeckDesignModalOpen: (isDeckDesignModalOpen) => set({ isDeckDesignModalOpen }),
+  setGenerateResultsModalOpen: (isGenerateResultsModalOpen) => set({ isGenerateResultsModalOpen }),
+  setReportModalOpen: (isReportModalOpen) => set({ isReportModalOpen }),
+  requireDesignCheck: () => Boolean(get().designRan),
 }));

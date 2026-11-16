@@ -35,7 +35,7 @@ export const InputErrorDialog: React.FC = () => {
   const isCritical = inputErrorDialog.type === 'critical';
 
   const handleOk = () => {
-    inputErrorDialog.onOk();
+    inputErrorDialog?.onOk?.();
     dismissInputErrorDialog();
   };
 
