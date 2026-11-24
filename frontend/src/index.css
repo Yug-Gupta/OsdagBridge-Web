@@ -178,15 +178,16 @@ select {
   background-image: var(--select-arrow);
 }
 
-/* Hide scrollbars globally across ALL browsers while preserving full scrolling functionality */
-*::-webkit-scrollbar,
-::-webkit-scrollbar {
+/* Hide scrollbars globally while preserving full scrolling functionality.
+ * Elements opting into the shared desktop-style scrollbar (.osdag-scrollbar,
+ * used by the Input and Output docks) keep their visible scrollbar. */
+*:not(.osdag-scrollbar)::-webkit-scrollbar {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
 }
 
-* {
+*:not(.osdag-scrollbar) {
   -ms-overflow-style: none !important;
   scrollbar-width: none !important;
 }

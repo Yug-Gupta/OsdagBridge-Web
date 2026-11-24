@@ -33,6 +33,37 @@ export const apiClient = axios.create({
   timeout: 5000,
 });
 
+// ── Dev-mode request / response logging ──────────────────────────────────────
+// Logs every outgoing API request and its result to the browser console so
+// developers can correlate frontend calls with Uvicorn access logs.
+if (import.meta.env.DEV) {
+  apiClient.interceptors.request.use((config) => {
+    console.debug(
+      `[API] → ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`,
+      config.params ?? '',
+    );
+    return config;
+  });
+
+  apiClient.interceptors.response.use(
+    (response) => {
+      console.debug(
+        `[API] ← ${response.status} ${response.config.url}`,
+        response.data,
+      );
+      return response;
+    },
+    (error) => {
+      console.warn(
+        `[API] ✗ ${error.config?.url}`,
+        error.response?.status,
+        error.message,
+      );
+      return Promise.reject(error);
+    },
+  );
+}
+
 export let isBackendAvailable = false;
 
 export interface SteelMaterial {

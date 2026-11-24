@@ -8,6 +8,22 @@ import { useBridgeStore } from '../../store/useBridgeStore';
 import { SchemaField } from '../forms/SchemaField';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { UIFieldSchema } from '../../types/schema';
+import { DockGroup, DockScrollArea, DockSection } from './DockPrimitives';
+
+/** Group titles that live inside the desktop Superstructure container. */
+const SUPERSTRUCTURE_GROUPS = new Set([
+  'geometric details',
+  'additional geometry',
+  'design type',
+  'material inputs',
+]);
+
+function isSuperstructureGroup(containerKey: string, groupTitle: string): boolean {
+  return (
+    containerKey === 'superstructure' ||
+    (containerKey === 'main' && SUPERSTRUCTURE_GROUPS.has(groupTitle.trim().toLowerCase()))
+  );
+}
 
 export const InputDock: React.FC = () => {
   const {
@@ -25,7 +41,6 @@ export const InputDock: React.FC = () => {
     toggleContainer,
     saveInputs,
     runDesign,
-    darkMode,
   } = useBridgeStore();
 
   const [showLockTooltip, setShowLockTooltip] = useState(false);
@@ -54,28 +69,59 @@ export const InputDock: React.FC = () => {
     return acc;
   }, {});
 
+  // Split schema groups into the two desktop columns of the Input Dock:
+  // main groups (Type of Structure, Project Location) and groups nested in the
+  // Superstructure container (Geometric Details, Additional Geometry,
+  // Design Type, Material Inputs). Falls back to group-name classification
+  // when the backend omits container metadata.
+  const mainGroups: Array<[string, UIFieldSchema[]]> = [];
+  const superstructureGroups: Array<[string, UIFieldSchema[]]> = [];
+  const otherContainers: Array<[string, Record<string, UIFieldSchema[]>]> = [];
+
+  Object.entries(containers).forEach(([containerKey, containerGroups]) => {
+    if (containerKey === 'main' || containerKey === 'superstructure') {
+      Object.entries(containerGroups).forEach(([groupTitle, fields]) => {
+        if (isSuperstructureGroup(containerKey, groupTitle)) {
+          superstructureGroups.push([groupTitle, fields]);
+        } else {
+          mainGroups.push([groupTitle, fields]);
+        }
+      });
+      return;
+    }
+    otherContainers.push([containerKey, containerGroups]);
+  });
+
   const renderGroup = (groupTitle: string, fields: UIFieldSchema[]) => {
     const showTitle = fields[0]?.show_group_title !== false;
     return (
-      <div
-        key={groupTitle}
-        className={`relative border border-accent rounded-[4px] bg-surface px-2.5 pb-2.5 ${
-          showTitle ? 'pt-3.5 mt-2' : 'pt-2.5'
-        }`}
-      >
-        {showTitle && (
-          <span
-            className="absolute -top-[8px] left-2 px-1 text-[10px] font-bold text-muted tracking-[0.03em] uppercase leading-none select-none z-10 bg-surface"
-          >
-            {groupTitle}
-          </span>
-        )}
-        <div className="flex flex-col gap-2">
+      <DockGroup key={groupTitle} title={showTitle ? groupTitle : null}>
+        <div className="flex flex-col gap-2 min-w-0">
           {fields.map((f) => (
             <SchemaField key={f.key} field={f} />
           ))}
         </div>
-      </div>
+      </DockGroup>
+    );
+  };
+
+  const renderContainer = (containerKey: string, containerGroups: Record<string, UIFieldSchema[]>) => {
+    const isCollapsed = Boolean(collapsedContainers[containerKey]);
+    const containerTitle =
+      containerKey.charAt(0).toUpperCase() + containerKey.slice(1).replace(/_/g, ' ');
+
+    return (
+      <DockSection
+        key={containerKey}
+        title={containerTitle}
+        collapsed={isCollapsed}
+        onToggle={() => toggleContainer(containerKey)}
+        toggleOnHeaderClick={false}
+      >
+        {Object.entries(containerGroups).map(([groupTitle, fields]) =>
+          renderGroup(groupTitle, fields)
+        )}
+      </DockSection>
     );
   };
 
@@ -116,9 +162,9 @@ export const InputDock: React.FC = () => {
             aria-label="Bridge Input Parameters"
             className="w-full md:w-[340px] md:min-w-[340px] max-h-[42vh] md:max-h-none bg-surface border-r border-border h-full flex flex-col overflow-hidden"
           >
-            <div className="p-[12px_15px_10px_15px] flex flex-col h-full w-full min-w-0 md:min-w-[310px] box-border">
+            <div className="p-[10px_15px] flex flex-col h-full w-full min-w-0 md:min-w-[310px] box-border">
               {/* ── 1. Top Bar ──────────────────────────────── */}
-              <div className="flex items-center gap-2 mb-3 flex-nowrap min-w-0">
+              <div className="flex items-center gap-2 mb-[15px] flex-nowrap min-w-0">
                 <button
                   type="button"
                   aria-current="page"
@@ -157,13 +203,10 @@ export const InputDock: React.FC = () => {
               </div>
 
               {/* ── 2. Scroll Area ────────────────────────── */}
-              <div
+              <DockScrollArea
+                ariaLabel="Bridge input parameters form"
                 onClick={handleScrollAreaClick}
-                role="region"
-                aria-label="Bridge input parameters form"
-                className={`flex-1 overflow-y-auto border-t border-b border-border pt-3 pb-2.5 px-0.5 relative ${
-                  isLocked ? 'opacity-75' : ''
-                }`}
+                className={isLocked ? 'opacity-75' : ''}
               >
                 {/* Floating Lock Tooltip */}
                 {showLockTooltip && (
@@ -213,64 +256,31 @@ export const InputDock: React.FC = () => {
                   </div>
                 )}
 
-                {/* Container & Group Field Loop */}
-                <div className="flex flex-col gap-3 pb-2 pt-1">
-                  {Object.entries(containers).map(([containerKey, containerGroups]) => {
-                    const isMain = containerKey === 'main';
-                    const isCollapsed = Boolean(collapsedContainers[containerKey]);
-                    const containerTitle =
-                      containerKey.charAt(0).toUpperCase() + containerKey.slice(1).replace(/_/g, ' ');
+                {/* Main groups + Superstructure container */}
+                <div className="flex flex-col gap-3 pb-2 min-w-0">
+                  {mainGroups.map(([groupTitle, fields]) => renderGroup(groupTitle, fields))}
 
-                    if (isMain) {
-                      return (
-                        <React.Fragment key={containerKey}>
-                          {Object.entries(containerGroups).map(([groupTitle, fields]) =>
-                            renderGroup(groupTitle, fields)
-                          )}
-                        </React.Fragment>
-                      );
-                    }
+                  {superstructureGroups.length > 0 && (
+                    <DockSection
+                      title="Superstructure"
+                      collapsed={Boolean(collapsedContainers['superstructure'])}
+                      onToggle={() => toggleContainer('superstructure')}
+                      toggleOnHeaderClick={false}
+                    >
+                      {superstructureGroups.map(([groupTitle, fields]) =>
+                        renderGroup(groupTitle, fields)
+                      )}
+                    </DockSection>
+                  )}
 
-                    return (
-                      <div key={containerKey} className="border border-accent rounded-[5px] bg-surface mt-2.5 p-[8px_10px_10px_10px]">
-                        <div className="flex items-center justify-between mb-1.5 select-none">
-                          <span className="text-[13px] font-bold text-main">{containerTitle}</span>
-                          <button
-                            type="button"
-                            onClick={() => toggleContainer(containerKey)}
-                            className="bg-transparent border-0 cursor-pointer p-0.5 flex items-center justify-center select-none"
-                            title={isCollapsed ? `Expand ${containerTitle}` : `Collapse ${containerTitle}`}
-                            aria-expanded={!isCollapsed}
-                          >
-                            <img
-                              src={
-                                isCollapsed
-                                  ? (darkMode ? '/vectors/arrow_down_dark.svg' : '/vectors/arrow_down_light.svg')
-                                  : (darkMode ? '/vectors/arrow_up_dark.svg' : '/vectors/arrow_up_light.svg')
-                              }
-                              alt={isCollapsed ? 'Expand' : 'Collapse'}
-                              width={18}
-                              height={18}
-                              className="object-contain"
-                            />
-                          </button>
-                        </div>
-
-                        {!isCollapsed && (
-                          <div className="flex flex-col gap-3">
-                            {Object.entries(containerGroups).map(([groupTitle, fields]) =>
-                              renderGroup(groupTitle, fields)
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                  {otherContainers.map(([containerKey, containerGroups]) =>
+                    renderContainer(containerKey, containerGroups)
+                  )}
                 </div>
-              </div>
+              </DockScrollArea>
 
               {/* ── 3. Bottom Action Buttons ──────────────── */}
-              <div className="flex gap-2.5 mt-3 pt-0.5">
+              <div className="flex gap-2.5 mt-[15px] shrink-0">
                 <button
                   type="button"
                   disabled={isLocked || schema.length === 0}

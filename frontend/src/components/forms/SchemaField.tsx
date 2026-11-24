@@ -9,6 +9,7 @@ import { ProjectLocation } from '../../types/location';
 import { useBridgeStore } from '../../store/useBridgeStore';
 import { validateField } from '../../services/api';
 import { AlertCircle } from 'lucide-react';
+import { dockFieldLabelClass, dockSelectClass } from '../docks/dockStyles';
 
 // ── Shared Sub-Components ──────────────────────────────────────────────────────
 
@@ -26,7 +27,7 @@ function FieldLabel({ field, htmlFor }: { field: UIFieldSchema; htmlFor?: string
   return (
     <label
       htmlFor={htmlFor}
-      className="w-[110px] min-w-[110px] max-w-[110px] shrink-0 text-xs text-main font-semibold leading-tight whitespace-pre-line text-left select-none"
+      className={`${dockFieldLabelClass} w-[110px] min-w-[110px] max-w-[110px] whitespace-pre-line text-left select-none`}
     >
       {displayLabel}
     </label>
@@ -39,7 +40,7 @@ function FieldError({ id, error }: { id: string; error?: string }) {
     <div
       id={id}
       role="alert"
-      className="flex items-center gap-1 mt-1 text-danger text-[11px] pl-[122px]"
+      className="flex items-center gap-1 mt-1 text-danger text-[11px] pl-[118px]"
     >
       <AlertCircle size={12} aria-hidden="true" />
       <span>{error}</span>
@@ -75,8 +76,8 @@ const ButtonField: React.FC<{ field: UIFieldSchema }> = ({ field }) => {
   const showInfoRow = field.post_row?.kind === 'info_row' && Boolean(savedLocation?.show_display);
 
   return (
-    <div className="w-full">
-      <div className="flex items-center justify-between gap-3 w-full min-h-[28px]">
+    <div className="w-full min-w-0">
+      <div className="flex items-center justify-between gap-2 w-full min-h-[28px]">
         <FieldLabel field={field} />
         <button
           type="button"
@@ -86,16 +87,16 @@ const ButtonField: React.FC<{ field: UIFieldSchema }> = ({ field }) => {
               setLocationModalOpen(true);
             }
           }}
-          className="w-[155px] min-w-[155px] max-w-[155px] shrink-0 h-7 min-h-[28px] px-3 text-[11px] font-bold rounded text-center select-none flex items-center justify-center transition-colors border cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed bg-accent hover:bg-accent-hover text-white border-accent-border"
+          className="flex-1 min-w-0 h-7 min-h-[28px] px-3 text-[11px] font-bold rounded text-center select-none flex items-center justify-center transition-colors border cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed bg-accent hover:bg-accent-hover text-white border-accent-border"
         >
           <span className="truncate">{buttonText}</span>
         </button>
       </div>
 
-      {/* Info row centred under the button (same fixed 155px column) */}
+      {/* Info row centred under the button (same flexible column) */}
       {showInfoRow && (
         <div className="flex justify-end mt-2">
-          <div className="w-[155px] min-w-0 flex items-center justify-center gap-1.5 text-xs text-main">
+          <div className="flex-1 min-w-0 flex items-center justify-center gap-1.5 text-xs text-main">
             <img
               src={darkMode ? '/vectors/location_pin_dark.svg' : '/vectors/location_pin.svg'}
               alt=""
@@ -142,10 +143,10 @@ const SelectField: React.FC<{ field: UIFieldSchema }> = ({ field }) => {
   );
 
   return (
-    <div className="w-full">
-      <div className="flex items-center justify-between gap-3 w-full min-h-[28px]">
+    <div className="w-full min-w-0">
+      <div className="flex items-center justify-between gap-2 w-full min-h-[28px]">
         <FieldLabel field={field} htmlFor={fieldId} />
-        <div className="flex items-center gap-1.5 w-[155px] min-w-[155px] max-w-[155px] shrink-0">
+        <div className="flex items-center gap-1.5 flex-1 min-w-0">
           <select
             id={fieldId}
             value={value}
@@ -154,9 +155,9 @@ const SelectField: React.FC<{ field: UIFieldSchema }> = ({ field }) => {
             aria-describedby={validationError ? errorId : undefined}
             aria-invalid={validationError ? true : undefined}
             onChange={(e) => handleChange(e.target.value)}
-            className={`${
-              field.is_material_field ? 'w-[128px] min-w-[128px]' : 'w-full'
-            } h-7 min-h-[28px] py-0.5 pl-2 pr-7 text-xs border border-input-border rounded-[5px] bg-input text-main outline-none focus:border-border-focus focus:ring-1 focus:ring-border-focus cursor-pointer appearance-none bg-[image:var(--select-arrow)] bg-no-repeat bg-[right_6px_center] bg-[length:16px_16px] disabled:bg-input-disabled disabled:text-input-disabled-text disabled:cursor-not-allowed`}
+            className={`${dockSelectClass} ${
+              field.is_material_field ? 'flex-1 min-w-0' : 'w-full min-w-0'
+            }`}
           >
             {field.placeholder && (
               <option value="" disabled className="bg-input text-muted">
@@ -198,10 +199,10 @@ const CheckboxField: React.FC<{ field: UIFieldSchema }> = ({ field }) => {
   const fieldId = `field-${field.key}`;
 
   return (
-    <div className="w-full">
-      <div className="flex items-center justify-between gap-3 w-full min-h-[28px]">
+    <div className="w-full min-w-0">
+      <div className="flex items-center justify-between gap-2 w-full min-h-[28px]">
         <FieldLabel field={field} htmlFor={fieldId} />
-        <div className="w-[155px] min-w-[155px] max-w-[155px] shrink-0 flex items-center">
+        <div className="flex-1 min-w-0 flex items-center">
           <input
             id={fieldId}
             type="checkbox"
@@ -351,10 +352,10 @@ const TextOrNumberField: React.FC<{ field: UIFieldSchema }> = ({ field }) => {
   const showTrailingUnit = Boolean(field.unit && !field.placeholder && !isGeometric);
 
   return (
-    <div className="w-full">
-      <div className="flex items-center justify-between gap-3 w-full min-h-[28px]">
+    <div className="w-full min-w-0">
+      <div className="flex items-center justify-between gap-2 w-full min-h-[28px]">
         <FieldLabel field={field} htmlFor={fieldId} />
-        <div className="relative flex items-center w-[155px] min-w-[155px] max-w-[155px] shrink-0">
+        <div className="relative flex items-center flex-1 min-w-0">
           <input
             id={fieldId}
             type="text"
