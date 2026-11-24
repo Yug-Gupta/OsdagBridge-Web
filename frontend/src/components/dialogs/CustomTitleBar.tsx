@@ -12,10 +12,10 @@ export const CustomTitleBar: React.FC<{ title: string; titleId: string; onClose:
   titleId,
   onClose,
 }) => (
-  <div className="h-8 shrink-0 bg-header border-b border-border flex items-center justify-between pl-2 select-none">
+  <div className="h-8 shrink-0 bg-header border-b border-accent flex items-center justify-between pl-2 select-none">
     <div className="flex items-center gap-2">
       <img src="/vectors/Osdag_logo.svg" alt="Osdag" width={20} height={20} className="block" />
-      <span id={titleId} className="text-xs font-semibold text-main">
+      <span id={titleId} className="text-xs font-normal text-main">
         {title}
       </span>
     </div>
