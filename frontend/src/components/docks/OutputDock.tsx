@@ -6,7 +6,13 @@
 import React from 'react';
 import { useBridgeStore } from '../../store/useBridgeStore';
 import { PercentBarWidget } from '../widgets/PercentBarWidget';
-import { ChevronUp, ChevronDown } from 'lucide-react';
+import { DockGroup, DockScrollArea, DockSection } from './DockPrimitives';
+import {
+  dockFieldLabelClass,
+  dockFieldLabelWidth,
+  dockGroupHeadingNormalClass,
+  dockSelectClass,
+} from './dockStyles';
 
 interface ForceOption {
   key: string;
@@ -133,9 +139,9 @@ export const OutputDock: React.FC = () => {
             aria-label="Bridge Design Outputs"
             className="w-full md:w-[340px] md:min-w-[340px] max-h-[42vh] md:max-h-none bg-surface border-l border-border h-full flex flex-col overflow-hidden"
           >
-            <div className="p-[12px_15px_10px_15px] flex flex-col h-full w-full min-w-0 md:min-w-[310px] box-border">
+            <div className="p-2 flex flex-col h-full w-full min-w-0 md:min-w-[310px] box-border">
               {/* ── Top Bar ─────────────────────────────────── */}
-              <div className="flex items-center mb-3">
+              <div className="flex items-center mb-[15px]">
                 <button
                   type="button"
                   className="flex-1 bg-accent text-white font-bold text-[13px] border-0 rounded p-[7px_20px] text-center cursor-default select-none"
@@ -145,285 +151,227 @@ export const OutputDock: React.FC = () => {
               </div>
 
               {/* ── Scroll Area ─────────────────────────── */}
-              <div
-                role="region"
-                aria-label="Analysis and design results"
-                className="flex-1 overflow-y-auto border-t border-b border-border pt-3 pb-2.5 px-0.5"
-              >
-                {/* ─── SECTION 1: Superstructure ──────────── */}
-                <div className="border border-accent rounded-[5px] bg-surface p-[8px_10px_10px_10px] mt-1">
-                  <div
-                    className={`flex items-center justify-between cursor-pointer select-none ${
-                      isSuperstructureCollapsed ? '' : 'pb-2 border-b border-border-subtle mb-2'
-                    }`}
-                    onClick={() => toggleOutputSection('superstructure')}
+              <DockScrollArea ariaLabel="Analysis and design results">
+                <div className="flex flex-col gap-3 pb-2">
+                  {/* ─── SECTION 1: Superstructure ──────────── */}
+                  <DockSection
+                    title="Superstructure"
+                    collapsed={isSuperstructureCollapsed}
+                    onToggle={() => toggleOutputSection('superstructure')}
+                    bodyClassName="flex flex-col gap-2.5"
                   >
-                    <span className="text-[13px] font-bold text-main">Superstructure</span>
-                    <button
-                      type="button"
-                      className="bg-transparent border-0 cursor-pointer p-0.5 flex items-center justify-center text-main"
-                      aria-expanded={!isSuperstructureCollapsed}
-                      title={isSuperstructureCollapsed ? 'Expand Superstructure' : 'Collapse Superstructure'}
-                    >
-                      {isSuperstructureCollapsed ? <ChevronDown size={17} /> : <ChevronUp size={17} />}
-                    </button>
-                  </div>
-
-                  {!isSuperstructureCollapsed && (
-                    <div className="flex flex-col gap-2.5">
-                      {/* ── 1.1 Girder Analysis Results Group ─────────────────── */}
-                      <div className="relative border border-accent rounded bg-surface px-2.5 pt-3.5 pb-2 mt-5 mb-1.5">
-                        <span
-                          className="absolute -top-[8px] left-2 px-1.5 text-[10px] font-bold text-muted tracking-[0.03em] uppercase leading-none select-none z-10 bg-surface"
+                    {/* ── 1.1 Girder Analysis Results Group ─────────────────── */}
+                    <DockGroup title="Girder Analysis Results">
+                      {/* Member Dropdown */}
+                      <div className="flex items-center justify-between gap-3 mb-2 min-h-[28px]">
+                        <label className={`${dockFieldLabelClass} ${dockFieldLabelWidth}`}>
+                          Member
+                        </label>
+                        <select
+                          value={analysisMember ?? ''}
+                          onChange={(e) => setAnalysisMember(e.target.value || null)}
+                          className={`${dockSelectClass} w-[155px] min-w-[155px] max-w-[155px]`}
+                          aria-label="Analysis Member"
                         >
-                          Girder Analysis Results
-                        </span>
-
-                        {/* Member Dropdown */}
-                        <div className="flex items-center justify-between gap-3 mb-2 min-h-[28px]">
-                          <label className="w-[95px] min-w-[95px] max-w-[95px] shrink-0 text-xs text-main font-semibold select-none">
-                            Member
-                          </label>
-                          <select
-                            value={analysisMember ?? ''}
-                            onChange={(e) => setAnalysisMember(e.target.value || null)}
-                            className="w-[155px] min-w-[155px] max-w-[155px] shrink-0 h-7 min-h-[28px] py-0.5 pl-2 pr-7 text-xs border border-input-border rounded-[5px] bg-input text-main outline-none focus:border-border-focus cursor-pointer appearance-none bg-[image:var(--select-arrow)] bg-no-repeat bg-[right_6px_center] bg-[length:16px_16px]"
-                            aria-label="Analysis Member"
-                          >
-                            <option value="" className="bg-input text-main">-</option>
-                            {(analysisMembers ?? []).map((m) => (
-                              <option key={m} value={m} className="bg-input text-main">{m}</option>
-                            ))}
-                          </select>
-                        </div>
-
-                        {/* Load Case Dropdown */}
-                        <div className="flex items-center justify-between gap-3 mb-2 min-h-[28px]">
-                          <label className="w-[95px] min-w-[95px] max-w-[95px] shrink-0 text-xs text-main font-semibold leading-tight select-none">
-                            Load Case /<br />Combination
-                          </label>
-                          <select
-                            value={analysisLoadCase ?? ''}
-                            onChange={(e) => setAnalysisLoadCase(e.target.value || null)}
-                            className="w-[155px] min-w-[155px] max-w-[155px] shrink-0 h-7 min-h-[28px] py-0.5 pl-2 pr-7 text-xs border border-input-border rounded-[5px] bg-input text-main outline-none focus:border-border-focus cursor-pointer appearance-none bg-[image:var(--select-arrow)] bg-no-repeat bg-[right_6px_center] bg-[length:16px_16px]"
-                            aria-label="Analysis Load Case"
-                          >
-                            <option value="" className="bg-input text-main">-</option>
-                            {(analysisLoadCases ?? []).map((lc) => (
-                              <option key={lc} value={lc} className="bg-input text-main">{lc}</option>
-                            ))}
-                          </select>
-                        </div>
-
-                        {/* 3x3 Force Component Radio Grid */}
-                        <div className="grid grid-cols-3 gap-1 py-1.5 border-t border-b border-border-subtle my-1.5">
-                          {FORCE_COLUMNS.map((col, cIdx) => (
-                            <div key={cIdx} className="flex flex-col gap-1 items-center">
-                              {col.map((item) => (
-                                <label
-                                  key={item.key}
-                                  className="flex items-center justify-center gap-1.5 text-[11px] cursor-pointer select-none w-full py-0.5 text-main"
-                                >
-                                  <input
-                                    type="radio"
-                                    name="force_radio_grid"
-                                    checked={Boolean(analysisForce && analysisForce === item.key)}
-                                    onChange={() => setAnalysisForce(item.key)}
-                                    className="accent-accent cursor-pointer"
-                                  />
-                                  <span className={analysisForce === item.key ? 'font-bold' : 'font-medium'}>
-                                    {item.label}
-                                  </span>
-                                </label>
-                              ))}
-                            </div>
+                          <option value="" className="bg-input text-main">-</option>
+                          {(analysisMembers ?? []).map((m) => (
+                            <option key={m} value={m} className="bg-input text-main">{m}</option>
                           ))}
-                        </div>
-
-                        {/* Display Values Checkboxes */}
-                        <div className="border border-border-subtle rounded p-[6px_8px] mt-1.5">
-                          <div className="text-[10px] font-bold text-sub uppercase mb-1">
-                            Display Values
-                          </div>
-                          <div className="flex gap-4 mb-1">
-                            <label className="flex items-center gap-1.5 text-[11px] cursor-pointer select-none text-main">
-                              <input
-                                type="checkbox"
-                                checked={Boolean(analysisDisplayOptions?.Max)}
-                                onChange={() => toggleAnalysisDisplayOption('Max')}
-                                className="accent-accent cursor-pointer"
-                              />
-                              <span>Max</span>
-                            </label>
-                            <label className="flex items-center gap-1.5 text-[11px] cursor-pointer select-none text-main">
-                              <input
-                                type="checkbox"
-                                checked={Boolean(analysisDisplayOptions?.Min)}
-                                onChange={() => toggleAnalysisDisplayOption('Min')}
-                                className="accent-accent cursor-pointer"
-                              />
-                              <span>Min</span>
-                            </label>
-                          </div>
-                          <div className="flex gap-4">
-                            <label className="flex items-center gap-1.5 text-[11px] cursor-pointer select-none text-main">
-                              <input
-                                type="checkbox"
-                                checked={Boolean(analysisDisplayOptions?.All)}
-                                onChange={() => toggleAnalysisDisplayOption('All')}
-                                className="accent-accent cursor-pointer"
-                              />
-                              <span>All</span>
-                            </label>
-                            <label className="flex items-center gap-1.5 text-[11px] cursor-pointer select-none text-main">
-                              <input
-                                type="checkbox"
-                                checked={Boolean(analysisDisplayOptions?.Summary)}
-                                onChange={() => toggleAnalysisDisplayOption('Summary')}
-                                className="accent-accent cursor-pointer"
-                              />
-                              <span>Summary</span>
-                            </label>
-                          </div>
-                        </div>
+                        </select>
                       </div>
 
-                      {/* ── 1.2 Girder Design Group ─────────────────── */}
-                      <div className="relative border border-accent rounded bg-surface px-2.5 pt-3.5 pb-2 mt-5 mb-1.5">
-                        <span
-                          className="absolute -top-[8px] left-2 px-1.5 text-[10px] font-bold text-muted tracking-[0.03em] uppercase leading-none select-none z-10 bg-surface"
+                      {/* Load Case Dropdown */}
+                      <div className="flex items-center justify-between gap-3 mb-2 min-h-[28px]">
+                        <label className={`${dockFieldLabelClass} ${dockFieldLabelWidth}`}>
+                          Load Case /<br />Combination
+                        </label>
+                        <select
+                          value={analysisLoadCase ?? ''}
+                          onChange={(e) => setAnalysisLoadCase(e.target.value || null)}
+                          className={`${dockSelectClass} w-[155px] min-w-[155px] max-w-[155px]`}
+                          aria-label="Analysis Load Case"
                         >
-                          Girder Design
-                        </span>
+                          <option value="" className="bg-input text-main">-</option>
+                          {(analysisLoadCases ?? []).map((lc) => (
+                            <option key={lc} value={lc} className="bg-input text-main">{lc}</option>
+                          ))}
+                        </select>
+                      </div>
 
-                        {/* Member Dropdown */}
-                        <div className="flex items-center justify-between gap-3 mb-2 min-h-[28px]">
-                          <label className="w-[95px] min-w-[95px] max-w-[95px] shrink-0 text-xs text-main font-semibold select-none">
-                            Member
-                          </label>
-                          <select
-                            value={designMember ?? ''}
-                            onChange={(e) => setDesignMember(e.target.value || null)}
-                            className="w-[155px] min-w-[155px] max-w-[155px] shrink-0 h-7 min-h-[28px] py-0.5 pl-2 pr-7 text-xs border border-input-border rounded-[5px] bg-input text-main outline-none focus:border-border-focus cursor-pointer appearance-none bg-[image:var(--select-arrow)] bg-no-repeat bg-[right_6px_center] bg-[length:16px_16px]"
-                            aria-label="Design Member"
-                          >
-                            <option value="" className="bg-input text-main">-</option>
-                            {(designMembers ?? []).map((m) => (
-                              <option key={m} value={m} className="bg-input text-main">{m}</option>
+                      {/* 3x3 Force Component Radio Grid */}
+                      <div className="grid grid-cols-3 gap-1 py-1.5 border-t border-b border-border-subtle my-1.5">
+                        {FORCE_COLUMNS.map((col, cIdx) => (
+                          <div key={cIdx} className="flex flex-col gap-1 items-center">
+                            {col.map((item) => (
+                              <label
+                                key={item.key}
+                                className="flex items-center justify-center gap-1.5 text-[11px] cursor-pointer select-none w-full py-0.5 text-main"
+                              >
+                                <input
+                                  type="radio"
+                                  name="force_radio_grid"
+                                  checked={Boolean(analysisForce && analysisForce === item.key)}
+                                  onChange={() => setAnalysisForce(item.key)}
+                                  className="accent-accent cursor-pointer"
+                                />
+                                <span className={analysisForce === item.key ? 'font-bold' : 'font-normal'}>
+                                  {item.label}
+                                </span>
+                              </label>
                             ))}
-                          </select>
-                        </div>
+                          </div>
+                        ))}
+                      </div>
 
-                        {/* Load Case Dropdown */}
-                        <div className="flex items-center justify-between gap-3 mb-2.5 min-h-[28px]">
-                          <label className="w-[95px] min-w-[95px] max-w-[95px] shrink-0 text-xs text-main font-semibold leading-tight select-none">
-                            Load Case /<br />Combination
+                      {/* Display Values Checkboxes */}
+                      <DockGroup
+                        title="Display Values"
+                        titleClassName={dockGroupHeadingNormalClass}
+                        className="mt-3"
+                      >
+                        <div className="flex gap-4 mb-1">
+                          <label className="flex items-center gap-1.5 text-[11px] cursor-pointer select-none text-main">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(analysisDisplayOptions?.Max)}
+                              onChange={() => toggleAnalysisDisplayOption('Max')}
+                              className="accent-accent cursor-pointer"
+                            />
+                            <span>Max</span>
                           </label>
-                          <select
-                            value={designLoadCase ?? ''}
-                            onChange={(e) => setDesignLoadCase(e.target.value || null)}
-                            className="w-[155px] min-w-[155px] max-w-[155px] shrink-0 h-7 min-h-[28px] py-0.5 pl-2 pr-7 text-xs border border-input-border rounded-[5px] bg-input text-main outline-none focus:border-border-focus cursor-pointer appearance-none bg-[image:var(--select-arrow)] bg-no-repeat bg-[right_6px_center] bg-[length:16px_16px]"
-                            aria-label="Design Load Case"
-                          >
-                            <option value="" className="bg-input text-main">-</option>
-                            {(designLoadCases ?? []).map((lc) => (
-                              <option key={lc} value={lc} className="bg-input text-main">{lc}</option>
-                            ))}
-                          </select>
+                          <label className="flex items-center gap-1.5 text-[11px] cursor-pointer select-none text-main">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(analysisDisplayOptions?.Min)}
+                              onChange={() => toggleAnalysisDisplayOption('Min')}
+                              className="accent-accent cursor-pointer"
+                            />
+                            <span>Min</span>
+                          </label>
                         </div>
-
-                        {/* DCR Utilization Bars */}
-                        <div className="flex flex-col gap-0.5 mb-2.5">
-                          <PercentBarWidget label="Strength Limit State (Flexure)" value={dcrValues?.flexure ?? 0} />
-                          <PercentBarWidget label="Strength Limit State (Shear)" value={dcrValues?.shear ?? 0} />
-                          <PercentBarWidget label="Interaction" value={dcrValues?.interaction ?? 0} />
-                          <PercentBarWidget label="Lateral Torsional Buckling" value={dcrValues?.ltb ?? 0} />
-                          <PercentBarWidget label="Resistance to Longitudinal Shear" value={dcrValues?.longTransShear ?? 0} />
-                          <PercentBarWidget label="Resistance to Fatigue" value={dcrValues?.fatigue ?? 0} />
-                          <PercentBarWidget label="Stress Limitation" value={dcrValues?.stressLimitation ?? 0} />
-                          <PercentBarWidget label="Deflection" value={dcrValues?.deflection ?? 0} />
+                        <div className="flex gap-4">
+                          <label className="flex items-center gap-1.5 text-[11px] cursor-pointer select-none text-main">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(analysisDisplayOptions?.All)}
+                              onChange={() => toggleAnalysisDisplayOption('All')}
+                              className="accent-accent cursor-pointer"
+                            />
+                            <span>All</span>
+                          </label>
+                          <label className="flex items-center gap-1.5 text-[11px] cursor-pointer select-none text-main">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(analysisDisplayOptions?.Summary)}
+                              onChange={() => toggleAnalysisDisplayOption('Summary')}
+                              className="accent-accent cursor-pointer"
+                            />
+                            <span>Summary</span>
+                          </label>
                         </div>
+                      </DockGroup>
+                    </DockGroup>
 
-                        {/* Analysis and Design Summary Button */}
-                        <button
-                          type="button"
-                          disabled={!isDesignAvailable}
-                          title={!isDesignAvailable ? 'Available after running design' : undefined}
-                          onClick={isDesignAvailable ? () => setSteelDesignModalOpen(true) : undefined}
-                          className="w-full bg-accent hover:bg-accent-hover disabled:bg-border disabled:text-muted text-white font-bold rounded p-[6px_14px] text-[11px] min-h-[28px] transition-colors cursor-pointer select-none disabled:cursor-not-allowed mt-2"
+                    {/* ── 1.2 Girder Design Group ─────────────────── */}
+                    <DockGroup title="Girder Design">
+                      {/* Member Dropdown */}
+                      <div className="flex items-center justify-between gap-3 mb-2 min-h-[28px]">
+                        <label className={`${dockFieldLabelClass} ${dockFieldLabelWidth}`}>
+                          Member
+                        </label>
+                        <select
+                          value={designMember ?? ''}
+                          onChange={(e) => setDesignMember(e.target.value || null)}
+                          className={`${dockSelectClass} w-[155px] min-w-[155px] max-w-[155px]`}
+                          aria-label="Design Member"
                         >
-                          Analysis and Design Summary
-                        </button>
+                          <option value="" className="bg-input text-main">-</option>
+                          {(designMembers ?? []).map((m) => (
+                            <option key={m} value={m} className="bg-input text-main">{m}</option>
+                          ))}
+                        </select>
                       </div>
 
-                      {/* ── 1.3 Transverse Design Group ───────────────────────── */}
-                      <div className="relative border border-accent rounded bg-surface px-2.5 pt-3.5 pb-2 mt-5 mb-1.5">
-                        <span
-                          className="absolute -top-[8px] left-2 px-1.5 text-[10px] font-bold text-muted tracking-[0.03em] uppercase leading-none select-none z-10 bg-surface"
+                      {/* Load Case Dropdown */}
+                      <div className="flex items-center justify-between gap-3 mb-2.5 min-h-[28px]">
+                        <label className={`${dockFieldLabelClass} ${dockFieldLabelWidth}`}>
+                          Load Case /<br />Combination
+                        </label>
+                        <select
+                          value={designLoadCase ?? ''}
+                          onChange={(e) => setDesignLoadCase(e.target.value || null)}
+                          className={`${dockSelectClass} w-[155px] min-w-[155px] max-w-[155px]`}
+                          aria-label="Design Load Case"
                         >
-                          Transverse Design
-                        </span>
-                        <button
-                          type="button"
-                          disabled={!isDesignAvailable}
-                          title={!isDesignAvailable ? 'Available after running design' : undefined}
-                          onClick={isDesignAvailable ? () => setTransverseDesignModalOpen(true) : undefined}
-                          className="w-full bg-accent hover:bg-accent-hover disabled:bg-border disabled:text-muted text-white font-bold rounded p-[6px_14px] text-[11px] min-h-[28px] transition-colors cursor-pointer select-none disabled:cursor-not-allowed mt-0.5"
-                        >
-                          Design Summary
-                        </button>
+                          <option value="" className="bg-input text-main">-</option>
+                          {(designLoadCases ?? []).map((lc) => (
+                            <option key={lc} value={lc} className="bg-input text-main">{lc}</option>
+                          ))}
+                        </select>
                       </div>
 
-                      {/* ── 1.4 Deck Design Group ─────────────────────────────── */}
-                      <div className="relative border border-accent rounded bg-surface px-2.5 pt-3.5 pb-2 mt-5 mb-1.5">
-                        <span
-                          className="absolute -top-[8px] left-2 px-1.5 text-[10px] font-bold text-muted tracking-[0.03em] uppercase leading-none select-none z-10 bg-surface"
-                        >
-                          Deck Design
-                        </span>
-                        <button
-                          type="button"
-                          disabled={!isDesignAvailable}
-                          title={!isDesignAvailable ? 'Available after running design' : undefined}
-                          onClick={isDesignAvailable ? () => setDeckDesignModalOpen(true) : undefined}
-                          className="w-full bg-accent hover:bg-accent-hover disabled:bg-border disabled:text-muted text-white font-bold rounded p-[6px_14px] text-[11px] min-h-[28px] transition-colors cursor-pointer select-none disabled:cursor-not-allowed mt-0.5"
-                        >
-                          Design Summary
-                        </button>
+                      {/* DCR Utilization Bars */}
+                      <div className="flex flex-col gap-0.5 mb-2.5">
+                        <PercentBarWidget label="Strength Limit State (Flexure)" value={dcrValues?.flexure ?? 0} />
+                        <PercentBarWidget label="Strength Limit State (Shear)" value={dcrValues?.shear ?? 0} />
+                        <PercentBarWidget label="Interaction" value={dcrValues?.interaction ?? 0} />
+                        <PercentBarWidget label="Lateral Torsional Buckling" value={dcrValues?.ltb ?? 0} />
+                        <PercentBarWidget label="Resistance to Longitudinal Shear" value={dcrValues?.longTransShear ?? 0} />
+                        <PercentBarWidget label="Resistance to Fatigue" value={dcrValues?.fatigue ?? 0} />
+                        <PercentBarWidget label="Stress Limitation" value={dcrValues?.stressLimitation ?? 0} />
+                        <PercentBarWidget label="Deflection" value={dcrValues?.deflection ?? 0} />
                       </div>
-                    </div>
-                  )}
+
+                      {/* Analysis and Design Summary Button */}
+                      <button
+                        type="button"
+                        disabled={!isDesignAvailable}
+                        title={!isDesignAvailable ? 'Available after running design' : undefined}
+                        onClick={isDesignAvailable ? () => setSteelDesignModalOpen(true) : undefined}
+                        className="w-full bg-accent hover:bg-accent-hover disabled:bg-border disabled:text-muted text-white font-bold rounded p-[6px_14px] text-[11px] min-h-[28px] transition-colors cursor-pointer select-none disabled:cursor-not-allowed mt-2"
+                      >
+                        Analysis and Design Summary
+                      </button>
+                    </DockGroup>
+
+                    {/* ── 1.3 Transverse Design Group ───────────────────────── */}
+                    <DockGroup title="Transverse Design">
+                      <button
+                        type="button"
+                        disabled={!isDesignAvailable}
+                        title={!isDesignAvailable ? 'Available after running design' : undefined}
+                        onClick={isDesignAvailable ? () => setTransverseDesignModalOpen(true) : undefined}
+                        className="w-full bg-accent hover:bg-accent-hover disabled:bg-border disabled:text-muted text-white font-bold rounded p-[6px_14px] text-[11px] min-h-[28px] transition-colors cursor-pointer select-none disabled:cursor-not-allowed mt-0.5"
+                      >
+                        Design Summary
+                      </button>
+                    </DockGroup>
+
+                    {/* ── 1.4 Deck Design Group ─────────────────────────────── */}
+                    <DockGroup title="Deck Design">
+                      <button
+                        type="button"
+                        disabled={!isDesignAvailable}
+                        title={!isDesignAvailable ? 'Available after running design' : undefined}
+                        onClick={isDesignAvailable ? () => setDeckDesignModalOpen(true) : undefined}
+                        className="w-full bg-accent hover:bg-accent-hover disabled:bg-border disabled:text-muted text-white font-bold rounded p-[6px_14px] text-[11px] min-h-[28px] transition-colors cursor-pointer select-none disabled:cursor-not-allowed mt-0.5"
+                      >
+                        Design Summary
+                      </button>
+                    </DockGroup>
+                  </DockSection>
+
+                  {/* ─── SECTION 2: Substructure ────────────── */}
+                  <DockSection
+                    title="Substructure"
+                    collapsed={isSubstructureCollapsed}
+                    onToggle={() => toggleOutputSection('substructure')}
+                  />
                 </div>
-
-                {/* ─── SECTION 2: Substructure ────────────── */}
-                <div className="border border-accent rounded-[5px] bg-surface p-[8px_10px_10px_10px] mt-2.5">
-                  <div
-                    className={`flex items-center justify-between cursor-pointer select-none ${
-                      isSubstructureCollapsed ? '' : 'pb-2 border-b border-border-subtle mb-2'
-                    }`}
-                    onClick={() => toggleOutputSection('substructure')}
-                  >
-                    <span className="text-[13px] font-bold text-main">Substructure</span>
-                    <button
-                      type="button"
-                      className="bg-transparent border-0 cursor-pointer p-0.5 flex items-center justify-center text-main"
-                      aria-expanded={!isSubstructureCollapsed}
-                      title={isSubstructureCollapsed ? 'Expand Substructure' : 'Collapse Substructure'}
-                    >
-                      {isSubstructureCollapsed ? <ChevronDown size={17} /> : <ChevronUp size={17} />}
-                    </button>
-                  </div>
-
-                  {!isSubstructureCollapsed && (
-                    <div className="py-1.5 px-1 text-[11px] text-sub italic">
-                      Substructure modules will activate when substructure geometry is configured.
-                    </div>
-                  )}
-                </div>
-              </div>
+              </DockScrollArea>
 
               {/* ── 3. Bottom Action Buttons ──────────────── */}
-              <div className="flex gap-2 mt-2.5 pt-0.5">
+              <div className="flex gap-2 mt-[15px] shrink-0">
                 <button
                   type="button"
                   disabled={!isDesignAvailable}
