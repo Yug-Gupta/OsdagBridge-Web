@@ -306,11 +306,14 @@ export const TransverseMemberDesignDialog: React.FC = () => {
     >
       {/* Dialog Shell */}
       <div
+        className="resize overflow-hidden"
         style={{
           width: '1100px',
+          minWidth: '780px',
           maxWidth: '96vw',
-          height: '88vh',
-          maxHeight: '800px',
+          height: '780px',
+          minHeight: '480px',
+          maxHeight: '96vh',
           background: '#ffffff',
           border: '1px solid #90AF13',
           borderRadius: '4px',
@@ -318,6 +321,7 @@ export const TransverseMemberDesignDialog: React.FC = () => {
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
+          resize: 'both',
         }}
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
@@ -731,16 +735,7 @@ export const TransverseMemberDesignDialog: React.FC = () => {
               flexShrink: 0,
               boxSizing: 'border-box',
             }}
-          >
-            <svg width="10" height="10" viewBox="0 0 10 10" style={{ display: 'block', opacity: 0.5 }}>
-              <circle cx="8.5" cy="8.5" r="0.9" fill="#555555" />
-              <circle cx="5.5" cy="8.5" r="0.9" fill="#555555" />
-              <circle cx="8.5" cy="5.5" r="0.9" fill="#555555" />
-              <circle cx="2.5" cy="8.5" r="0.9" fill="#555555" />
-              <circle cx="5.5" cy="5.5" r="0.9" fill="#555555" />
-              <circle cx="8.5" cy="2.5" r="0.9" fill="#555555" />
-            </svg>
-          </div>
+          />
         </div>{/* END dialog shell */}
       </div>
   );

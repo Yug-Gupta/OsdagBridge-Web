@@ -455,17 +455,21 @@ export const GenerateResultsDialog: React.FC = () => {
 
       {/* Modal Window — desktop shell matching 1080x710px, 1px solid #90AF13, 0 border-radius */}
       <div
+        className="resize overflow-hidden"
         style={{
           width: '1080px',
+          minWidth: '780px',
           maxWidth: '96vw',
           height: '710px',
-          maxHeight: '92vh',
+          minHeight: '480px',
+          maxHeight: '96vh',
           background: '#ffffff',
           border: '1px solid #90AF13',
           boxShadow: '0 12px 40px rgba(0, 0, 0, 0.3)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
+          resize: 'both',
           position: 'relative',
           boxSizing: 'border-box',
         }}
@@ -1118,26 +1122,6 @@ export const GenerateResultsDialog: React.FC = () => {
               Export
             </button>
           )}
-
-          {/* Desktop Qt corner resize grip dots */}
-          <svg
-            width="8"
-            height="8"
-            viewBox="0 0 8 8"
-            style={{
-              position: 'absolute',
-              bottom: '2px',
-              right: '2px',
-              pointerEvents: 'none',
-            }}
-          >
-            <rect x="6" y="0" width="2" height="2" fill="#a4a4a4" />
-            <rect x="3" y="3" width="2" height="2" fill="#a4a4a4" />
-            <rect x="6" y="3" width="2" height="2" fill="#a4a4a4" />
-            <rect x="0" y="6" width="2" height="2" fill="#a4a4a4" />
-            <rect x="3" y="6" width="2" height="2" fill="#a4a4a4" />
-            <rect x="6" y="6" width="2" height="2" fill="#a4a4a4" />
-          </svg>
         </div>
 
         {/* ── Desktop Validation Popup Modal ("No Table Selected") ───── */}
