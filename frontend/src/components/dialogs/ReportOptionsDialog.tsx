@@ -9,7 +9,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { outputDialogDataSource } from '../../services/outputDialogs';
 import { useBridgeStore } from '../../store/useBridgeStore';
 import type { FrontendReportRequestDraft, ReportChapterOption } from '../../types/outputDialogs';
-import { CustomTitleBar } from './CustomTitleBar';
+import { DraggableDialogTitleBar } from './DialogFrame';
 import { DialogShell } from './DialogShell';
 
 /**
@@ -671,7 +671,7 @@ function ReportOptions() {
           className="absolute inset-0 z-50 flex items-center justify-center bg-black/35 p-4"
         >
           <div className="flex w-full max-w-[410px] flex-col overflow-hidden border border-[var(--osdag-brand-green)] bg-surface shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
-            <CustomTitleBar
+            <DraggableDialogTitleBar
               title={alertState.title}
               titleId="report-alert-title"
               onClose={() => setAlertState(null)}

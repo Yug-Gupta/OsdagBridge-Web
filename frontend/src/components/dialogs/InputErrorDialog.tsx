@@ -7,7 +7,7 @@
 
 import React, { useEffect, useCallback } from 'react';
 import { useBridgeStore } from '../../store/useBridgeStore';
-import { CustomTitleBar } from './CustomTitleBar';
+import { DraggableDialogTitleBar } from './DialogFrame';
 
 export const InputErrorDialog: React.FC = () => {
   const inputErrorDialog = useBridgeStore((s) => s.inputErrorDialog);
@@ -49,7 +49,7 @@ export const InputErrorDialog: React.FC = () => {
     >
       {/* Dialog card — mirrors CustomMessageBox (1px solid #90AF13 border, white bg) */}
       <div className="bg-surface border border-accent rounded-[4px] min-w-[380px] max-w-[460px] shadow-[0_8px_24px_rgba(0,0,0,0.25)] overflow-hidden flex flex-col">
-        <CustomTitleBar
+        <DraggableDialogTitleBar
           title={inputErrorDialog.title ?? 'Input Error'}
           titleId="input-error-title"
           onClose={handleConfirm}

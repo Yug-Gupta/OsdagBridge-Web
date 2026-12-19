@@ -7,7 +7,7 @@
 
 import React, { useEffect, useId } from 'react';
 import { OSDAG_BRAND_GREEN } from '../../types/outputDialogs';
-import { CustomTitleBar } from './CustomTitleBar';
+import { DraggableDialogTitleBar } from './DialogFrame';
 import { cx } from './OutputDialogControls';
 
 const dialogOverlayClass =
@@ -132,7 +132,7 @@ export const DialogShell: React.FC<DialogShellProps> = ({
         onMouseDown={stopPointerPropagation}
         onClick={stopPointerPropagation}
       >
-        <CustomTitleBar
+        <DraggableDialogTitleBar
           title={title}
           titleId={resolvedTitleId}
           onClose={onClose}

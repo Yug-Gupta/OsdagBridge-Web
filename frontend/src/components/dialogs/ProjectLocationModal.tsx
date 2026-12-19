@@ -27,7 +27,7 @@ import {
   validateMapCoordinates,
 } from '../../services/api';
 import { CoordinateLookup, LocationMethod, ProjectLocation, WeatherData } from '../../types/location';
-import { CustomTitleBar } from './CustomTitleBar';
+import { DraggableDialogTitleBar } from './DialogFrame';
 import { NativeMapWidget, NativeMapHandle } from '../widgets/NativeMapWidget';
 
 const METHODS: { id: LocationMethod; label: string }[] = [
@@ -383,7 +383,7 @@ const ProjectLocationDialog: React.FC = () => {
         aria-labelledby="project-location-title"
         className="flex flex-col w-[780px] min-w-[780px] min-h-[520px] max-w-[95vw] max-h-[95vh] resize overflow-hidden bg-surface border border-accent shadow-[0_8px_24px_rgba(0,0,0,0.25)] text-xs text-main"
       >
-        <CustomTitleBar title="Project Location" titleId="project-location-title" onClose={close} />
+        <DraggableDialogTitleBar title="Project Location" titleId="project-location-title" onClose={close} />
 
         <div className="flex-1 min-h-0 flex flex-col gap-3 px-[18px] pt-[18px] pb-3.5">
           {/* Method toggle */}
