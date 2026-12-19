@@ -6,6 +6,7 @@
  */
 
 import React, { useEffect, useId } from 'react';
+import { OSDAG_BRAND_GREEN } from '../../types/outputDialogs';
 import { CustomTitleBar } from './CustomTitleBar';
 import { cx } from './OutputDialogControls';
 
@@ -98,7 +99,7 @@ export const DialogShell: React.FC<DialogShellProps> = ({
   return (
     <div
       className={dialogOverlayClass}
-      style={{ zIndex }}
+      style={{ zIndex, '--osdag-brand-green': OSDAG_BRAND_GREEN } as React.CSSProperties}
       onPointerDown={stopPointerPropagation}
       onMouseDown={stopPointerPropagation}
       onClick={

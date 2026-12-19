@@ -60,14 +60,14 @@ const TreeCheckbox: React.FC<{
         onToggle(e);
       }
     }}
-    className="mr-2 inline-flex h-[14px] w-[14px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border border-[#90AF13] bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#90AF13]"
+    className="mr-2 inline-flex h-[14px] w-[14px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border border-[var(--osdag-brand-green)] bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--osdag-brand-green)]"
   >
     {state === 'checked' && (
       <svg width="10" height="8" viewBox="0 0 10 8" aria-hidden="true">
         <path
           d="M1.2 4.1L3.6 6.5L8.8 1.3"
           fill="none"
-          stroke="#90AF13"
+          stroke="var(--osdag-brand-green)"
           strokeWidth="1.8"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -81,7 +81,7 @@ const TreeCheckbox: React.FC<{
           y1="1"
           x2="7.2"
           y2="1"
-          stroke="#90AF13"
+          stroke="var(--osdag-brand-green)"
           strokeWidth="1.8"
           strokeLinecap="round"
         />
@@ -146,10 +146,10 @@ const ResultsTree: React.FC<ResultsTreeProps> = ({
               }
             }}
             style={{ paddingLeft: `${depth * 18 + baseIndent}px` }}
-            className={`flex min-h-[26px] cursor-pointer select-none items-center pr-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#90AF13] ${
+            className={`flex min-h-[26px] cursor-pointer select-none items-center pr-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--osdag-brand-green)] ${
               isActive
-                ? 'border-l-4 border-l-[#f39c12] bg-[#90AF13]/25'
-                : 'border-l-4 border-l-transparent hover:bg-[#90AF13]/15'
+                ? 'border-l-4 border-l-[#f39c12] bg-[var(--osdag-brand-green)]/25'
+                : 'border-l-4 border-l-transparent hover:bg-[var(--osdag-brand-green)]/15'
             }`}
           >
             {showChevrons ? (
@@ -161,7 +161,7 @@ const ResultsTree: React.FC<ResultsTreeProps> = ({
                     e.stopPropagation();
                     onToggleExpand(node.id);
                   }}
-                  className="mr-1 inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[9px] text-[#666666] hover:text-[#1f1f1f]"
+                  className="mr-1 inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[9px] text-input-disabled-text hover:text-[#1f1f1f]"
                 >
                   {isExpanded ? '▼' : '▶'}
                 </button>
@@ -220,7 +220,7 @@ interface GenerateResultsPageProps {
 }
 
 const toolbarBtnClass =
-  'cursor-pointer rounded-[6px] border border-[#90AF13] bg-surface px-3 py-1 text-[12px] font-medium text-main transition-colors hover:bg-[#90AF13] hover:text-white active:bg-[#7a9a10] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#90AF13]';
+  'cursor-pointer rounded-[6px] border border-[var(--osdag-brand-green)] bg-surface px-3 py-1 text-[12px] font-medium text-main transition-colors hover:bg-[var(--osdag-brand-green)] hover:text-white active:bg-[var(--results-button-hover)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--osdag-brand-green)]';
 
 const GenerateResultsPage: React.FC<GenerateResultsPageProps> = ({
   treeNodes,
@@ -242,7 +242,7 @@ const GenerateResultsPage: React.FC<GenerateResultsPageProps> = ({
 
       <section
         aria-label="Select Tables"
-        className="flex min-h-0 min-w-0 flex-[2] flex-col rounded-md border border-[#90AF13] bg-surface px-3.5 py-3"
+        className="flex min-h-0 min-w-0 flex-[2] flex-col rounded-md border border-[var(--osdag-brand-green)] bg-surface px-3.5 py-3"
       >
         <div className="mb-3 flex shrink-0 items-center justify-between gap-2">
           <h2 className="m-0 text-[13px] font-bold text-main">Select Tables</h2>
@@ -278,7 +278,7 @@ const GenerateResultsPage: React.FC<GenerateResultsPageProps> = ({
 
       <section
         aria-label="Result Filters"
-        className="order-first grid min-w-0 grid-cols-2 gap-3 sm:order-last sm:flex sm:flex-[1.2] sm:flex-col sm:gap-4 rounded-md border border-[#90AF13] bg-surface px-4 py-3.5"
+        className="order-first grid min-w-0 grid-cols-2 gap-3 sm:order-last sm:flex sm:flex-[1.2] sm:flex-col sm:gap-4 rounded-md border border-[var(--osdag-brand-green)] bg-surface px-4 py-3.5"
       >
         <div className="flex flex-col gap-1.5">
           <label
@@ -353,7 +353,7 @@ interface ExportTablePageProps {
 }
 
 const smallActionBtnClass =
-  'cursor-pointer rounded-[6px] border border-[#90AF13] bg-surface px-2.5 py-1 text-[11px] font-medium text-main transition-colors hover:bg-[#90AF13] hover:text-white active:bg-[#7a9a10] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#90AF13]';
+  'cursor-pointer rounded-[6px] border border-[var(--osdag-brand-green)] bg-surface px-2.5 py-1 text-[11px] font-medium text-main transition-colors hover:bg-[var(--osdag-brand-green)] hover:text-white active:bg-[var(--results-button-hover)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--osdag-brand-green)]';
 
 const ExportTablePage: React.FC<ExportTablePageProps> = ({
   prunedTree,
@@ -390,7 +390,7 @@ const ExportTablePage: React.FC<ExportTablePageProps> = ({
         {!isLeftPanelCollapsed ? (
           <section
             aria-label="Selected Tables"
-            className="flex h-full w-[clamp(160px,30vw,320px)] flex-col rounded-[12px] border border-[#90AF13] bg-surface px-2.5 py-2.5"
+            className="flex h-full w-[clamp(160px,30vw,320px)] flex-col rounded-[12px] border border-[var(--osdag-brand-green)] bg-surface px-2.5 py-2.5"
           >
             <div className="mb-2 flex shrink-0 items-center justify-between gap-1.5">
               <button
@@ -434,7 +434,7 @@ const ExportTablePage: React.FC<ExportTablePageProps> = ({
             </div>
           </section>
         ) : (
-          <div className="flex h-full w-[30px] items-center justify-center rounded-[12px] border border-[#90AF13] bg-surface">
+          <div className="flex h-full w-[30px] items-center justify-center rounded-[12px] border border-[var(--osdag-brand-green)] bg-surface">
             <span className="select-none text-[11px] font-medium tracking-[3px] text-main [writing-mode:vertical-rl] [transform:rotate(180deg)]">
               SELECT TABLES
             </span>
@@ -446,7 +446,7 @@ const ExportTablePage: React.FC<ExportTablePageProps> = ({
           onClick={onToggleCollapse}
           aria-label={isLeftPanelCollapsed ? 'Expand Table Selection' : 'Collapse Table Selection'}
           title={isLeftPanelCollapsed ? 'Expand Table Selection' : 'Collapse Table Selection'}
-          className={`flex h-14 w-5 shrink-0 cursor-pointer items-center justify-center border-0 bg-[#90AF13] text-[18px] font-bold text-white transition-colors hover:bg-[#7a9a10] active:bg-[#6a8a0e] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#90AF13] ${
+          className={`flex h-14 w-5 shrink-0 cursor-pointer items-center justify-center border-0 bg-[var(--osdag-brand-green)] text-[18px] font-bold text-white transition-colors hover:bg-[var(--results-button-hover)] active:bg-[#6a8a0e] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--osdag-brand-green)] ${
             isLeftPanelCollapsed ? 'rounded-r-[8px]' : 'rounded-r-[8px]'
           }`}
         >
@@ -456,18 +456,18 @@ const ExportTablePage: React.FC<ExportTablePageProps> = ({
 
       <section
         aria-label="Table Preview"
-        className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[12px] border border-[#90AF13] bg-surface"
+        className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[12px] border border-[var(--osdag-brand-green)] bg-surface"
       >
         {activeTableId === null ? (
           <div className="flex flex-1 flex-col">
-            <div className="h-[34px] shrink-0 bg-[light-dark(#ccc,var(--bg-grouped))]" aria-hidden="true" />
+            <div className="h-[34px] shrink-0 bg-results-header-disabled" aria-hidden="true" />
             <div className="flex flex-1 select-none items-center justify-center text-[13px] font-medium text-muted">
               Select a table to preview values
             </div>
           </div>
         ) : !activeTable ? (
           <div className="flex flex-1 flex-col">
-            <div className="flex h-[34px] shrink-0 items-center bg-[#90AF13] px-3 text-[12px] font-semibold text-white">
+            <div className="flex h-[34px] shrink-0 items-center bg-[var(--osdag-brand-green)] px-3 text-[12px] font-semibold text-white">
               {activeTableLabel ?? 'Table Preview'}
             </div>
             <DialogEmptyState
@@ -503,7 +503,7 @@ interface ValidationAlertState {
 }
 
 const footerBtnClass =
-  'min-w-[110px] cursor-pointer rounded-[6px] border border-border bg-surface px-4 py-2 text-[12px] font-semibold text-main transition-colors hover:border-[#90AF13] hover:bg-[#90AF13] hover:text-white active:bg-[#7a9a10] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#90AF13]';
+  'min-w-[110px] cursor-pointer rounded-[6px] border border-border bg-surface px-4 py-2 text-[12px] font-semibold text-main transition-colors hover:border-[var(--osdag-brand-green)] hover:bg-[var(--osdag-brand-green)] hover:text-white active:bg-[var(--results-button-hover)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--osdag-brand-green)]';
 
 export const GenerateResultsDialog: React.FC = () => {
   const isOpen = useBridgeStore((s) => s.isGenerateResultsModalOpen);
@@ -699,6 +699,7 @@ function ResultsWizard({ snapshot }: { snapshot: ResultsSnapshot }) {
 
   return (
     <DialogShell
+      className="[--results-button-hover:#7a9a10]"
       title={step === 'select' ? 'Generate Results Table' : 'Export Results'}
       onClose={() => setOpen(false)}
       width="1080px"
@@ -761,7 +762,7 @@ function ResultsWizard({ snapshot }: { snapshot: ResultsSnapshot }) {
           onPointerDown={(e) => e.stopPropagation()}
           className="absolute inset-0 z-50 flex items-center justify-center bg-black/35"
         >
-          <div className="flex min-w-[320px] max-w-[420px] flex-col overflow-hidden border border-[#90AF13] bg-surface shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
+          <div className="flex min-w-[320px] max-w-[420px] flex-col overflow-hidden border border-[var(--osdag-brand-green)] bg-surface shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
             <CustomTitleBar
               title={validationAlert.title}
               titleId="results-validation-title"

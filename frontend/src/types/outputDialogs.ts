@@ -6,6 +6,14 @@
  * Desktop reference: ui/dialogs/report_options.py (ReportOptionsDialog.build_request) for the draft fields.
  */
 
+// The desktop output palette stays fixed across themes, including exported workbooks.
+export const OSDAG_BRAND_GREEN = '#90AF13';
+
+export const drawingColors = {
+  dimension: '#709900',
+  pointer: '#777777',
+} as const;
+
 export type DesignStatus = 'PASS' | 'FAIL';
 
 export type StatusBadgeTone = 'pass' | 'fail' | 'warning' | 'neutral' | 'info';

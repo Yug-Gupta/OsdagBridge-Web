@@ -167,20 +167,20 @@ interface ReportAlertState {
 }
 
 const inputClass =
-  'h-7 w-full rounded-[6px] border border-input-border bg-input px-2 py-1 text-[12px] text-main outline-none focus-visible:border-[#90AF13]';
+  'h-7 w-full rounded-[6px] border border-input-border bg-input px-2 py-1 text-[12px] text-main outline-none focus-visible:border-[var(--osdag-brand-green)]';
 
 const labelClass = 'text-[12px] font-normal text-main';
 
 const fieldsetClass =
   'flex flex-col gap-2.5 rounded-[6px] border border-border px-3 pb-3 pt-2';
 
-const legendClass = 'px-1.5 text-[12px] font-semibold text-[light-dark(#64850c,#b5cf57)]';
+const legendClass = 'px-1.5 text-[12px] font-semibold text-report-legend';
 
 const ghostBtnClass =
-  'min-w-[68px] cursor-pointer rounded-[6px] border border-border bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-main transition-colors hover:bg-grouped active:bg-grouped focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#90AF13]';
+  'min-w-[68px] cursor-pointer rounded-[6px] border border-border bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-main transition-colors hover:bg-grouped active:bg-grouped focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--osdag-brand-green)]';
 
 const primaryBtnClass =
-  'min-w-[68px] cursor-pointer rounded-[6px] border border-[#90AF13] bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-main transition-colors hover:bg-[#90AF13] hover:text-white active:bg-[#64850c] active:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#90AF13]';
+  'min-w-[68px] cursor-pointer rounded-[6px] border border-[var(--osdag-brand-green)] bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-main transition-colors hover:bg-[var(--osdag-brand-green)] hover:text-white active:bg-[var(--osdag-green-dark)] active:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--osdag-brand-green)]';
 
 export const ReportOptionsDialog: React.FC = () => {
   const isOpen = useBridgeStore((s) => s.isReportModalOpen);
@@ -398,7 +398,7 @@ function ReportOptions() {
             aria-label="Additional Comments"
             value={form.comments}
             onChange={(e) => updateField('comments', e.target.value)}
-            className="min-h-[84px] w-full resize-y rounded-[6px] border border-input-border bg-input px-2 py-1.5 text-[12px] text-main outline-none focus-visible:border-[#90AF13]"
+            className="min-h-[84px] w-full resize-y rounded-[6px] border border-input-border bg-input px-2 py-1.5 text-[12px] text-main outline-none focus-visible:border-[var(--osdag-brand-green)]"
           />
         </fieldset>
       </div>
@@ -436,7 +436,7 @@ function ReportOptions() {
                   checked={checked}
                   disabled={chapter.locked}
                   onChange={() => toggleSection(chapter.key, chapter.locked)}
-                  className="h-4 w-4 cursor-pointer accent-[#90AF13] disabled:cursor-not-allowed"
+                  className="h-4 w-4 cursor-pointer accent-[var(--osdag-brand-green)] disabled:cursor-not-allowed"
                 />
                 <span>{chapter.label}</span>
               </label>
@@ -670,7 +670,7 @@ function ReportOptions() {
           onPointerDown={(e) => e.stopPropagation()}
           className="absolute inset-0 z-50 flex items-center justify-center bg-black/35 p-4"
         >
-          <div className="flex w-full max-w-[410px] flex-col overflow-hidden border border-[#90AF13] bg-surface shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
+          <div className="flex w-full max-w-[410px] flex-col overflow-hidden border border-[var(--osdag-brand-green)] bg-surface shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
             <CustomTitleBar
               title={alertState.title}
               titleId="report-alert-title"

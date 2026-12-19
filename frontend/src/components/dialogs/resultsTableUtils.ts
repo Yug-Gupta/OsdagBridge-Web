@@ -1,4 +1,5 @@
 import writeXlsxFile, { type Row } from 'write-excel-file/browser';
+import { OSDAG_BRAND_GREEN } from '../../types/outputDialogs';
 import type { ResultsTableCategoryNode, ResultsTableContent } from '../../mock/resultsTablesData';
 
 export type TreeCheckState = 'checked' | 'unchecked' | 'indeterminate';
@@ -258,8 +259,8 @@ export async function exportResultsToXlsx(
       fontWeight: 'bold',
       fontSize: 11,
       textColor: '#FFFFFF',
-      backgroundColor: '#90AF13',
-      borderColor: '#90AF13',
+      backgroundColor: OSDAG_BRAND_GREEN,
+      borderColor: OSDAG_BRAND_GREEN,
       borderStyle: 'thin',
       align: 'center',
       alignVertical: 'center',
@@ -272,7 +273,7 @@ export async function exportResultsToXlsx(
         fontSize: 10,
         textColor: '#2D2D2D',
         backgroundColor: rowIndex % 2 === 0 ? '#F4F9E3' : '#FFFFFF',
-        borderColor: '#90AF13',
+        borderColor: OSDAG_BRAND_GREEN,
         borderStyle: 'thin',
         align: 'center',
         alignVertical: 'center',

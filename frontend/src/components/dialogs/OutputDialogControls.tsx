@@ -45,7 +45,7 @@ const dialogTableWrapperClass =
   'osdag-scrollbar overflow-auto rounded-[4px] border border-border';
 
 const dialogTableClass =
-  'w-full border-collapse bg-surface text-[11.5px]';
+  'w-full bg-surface text-[11.5px]';
 
 const dialogTableHeadClass =
   'border border-border font-semibold text-main';
@@ -243,11 +243,17 @@ export function DataTable<Row>({
       style={maxHeight === undefined ? undefined : { maxHeight }}
     >
       <table
-        className={cx(dialogTableClass, className)}
+        className={cx(
+          dialogTableClass,
+          stickyHeader
+            ? 'border-separate border-spacing-0 [&_th]:border-t-0 [&_td]:border-t-0 [&_th]:border-l-0 [&_td]:border-l-0'
+            : 'border-collapse',
+          className,
+        )}
         aria-label={ariaLabel}
       >
         {caption ? <caption className="sr-only">{caption}</caption> : null}
-        <thead>
+        <thead className={stickyHeader ? cx('sticky top-0 z-[2]', headerVariant) : undefined}>
           <tr>
             {columns.map((column) => (
               <th
@@ -259,7 +265,6 @@ export function DataTable<Row>({
                   alignClasses[column.align ?? 'left'],
                   column.wrap ? 'whitespace-normal' : 'whitespace-nowrap',
                   headerVariant,
-                  stickyHeader && 'sticky top-0 z-[2]',
                   column.headerClassName,
                 )}
                 style={
@@ -467,11 +472,11 @@ interface StatusBadgeProps {
 }
 
 const toneClasses: Record<StatusBadgeTone, string> = {
-  pass: 'border-green-600/40 bg-green-600/10 text-[light-dark(#216832,#9ae6a8)]',
+  pass: 'border-green-600/40 bg-green-600/10 text-status-pass',
   fail: 'border-danger/40 bg-danger-bg text-danger',
-  warning: 'border-amber-500/40 bg-amber-500/10 text-[light-dark(#775500,#ffd482)]',
+  warning: 'border-amber-500/40 bg-amber-500/10 text-status-warning',
   neutral: 'border-border bg-grouped text-sub',
-  info: 'border-blue-500/40 bg-blue-500/10 text-[light-dark(#245b91,#a4ceff)]',
+  info: 'border-blue-500/40 bg-blue-500/10 text-status-info',
 };
 
 const defaultLabels: Record<StatusBadgeTone, string> = {
