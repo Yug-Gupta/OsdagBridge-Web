@@ -1,10 +1,8 @@
 /**
  * InputErrorDialog.tsx
  *
- * Modal mirroring desktop CustomMessageBox and CustomTitleBar
- * from osdagbridge.desktop.ui.dialogs.custom_messagebox.
- * Title defaults to "Input Error"; type "warning" (default) or "critical"
- * selects the desktop icon and OK button colours (orange / red).
+ * Show validation messages using the severity supplied by the bridge store.
+ * Desktop reference: ui/dialogs/custom_messagebox.py (CustomMessageBox).
  */
 
 import React, { useEffect, useCallback } from 'react';

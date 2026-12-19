@@ -1,1303 +1,802 @@
 /**
  * GenerateResultsDialog.tsx
  *
- * Generate Results Table & Export Results two-step modal flow for OsdagBridge Web.
- * Mirrors osdagbridge.desktop.ui.dialogs.generate_results_dialog.GenerateResultsDialog
- * and generate_results_values_builder.py.
- *
- * Steps:
- *   1. "Generate Results Table":
- *      - Left: Hierarchical selectable table tree with nested checkboxes, Select All / Clear All.
- *      - Right: Member and Load Case selectors with custom circle down-arrow.
- *      - Bottom: Cancel and Show Selections buttons.
- *   2. "Export Results":
- *      - Left: Collapsible selection tree panel with Back, Select All, Clear All, and collapse toggle pill.
- *              When collapsed: slim vertical rail with "SELECT TABLES" and expand toggle pill.
- *      - Right: Full-width preview panel with grey header strip / empty state ("Select a table to preview values")
- *               or styled data table for active table.
- *      - Bottom: Cancel and Export (downloads formatted CSV).
+ * Filter selected result tables for preview and export the checked subset to Excel.
+ * Desktop reference: ui/dialogs/generate_results_dialog.py (GenerateResultsPage and ExportTablePage).
  */
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { ResultsCellValue, ResultsTableCategoryNode, ResultsTableContent } from '../../mock/resultsTablesData';
+import { type ResultsSnapshot, outputDialogDataSource, useOutputRequest } from '../../services/outputDialogs';
 import { useBridgeStore } from '../../store/useBridgeStore';
-import { mockResultsTreeData, ResultsTreeNode, ResultsTableData } from '../../mock/mockOutputData';
+import { CustomTitleBar } from './CustomTitleBar';
+import { DialogShell } from './DialogShell';
+import { DataTable, type DataTableColumn, DialogEmptyState, dialogSelectClass } from './OutputDialogControls';
+import {
+  ALL_GIRDERS_OPTION,
+  ALL_LOAD_CASES_OPTION,
+  type TreeCheckState,
+  availableLoadCases,
+  exportResultsToXlsx,
+  filterResultsTable,
+  filterTreeByLeafIds,
+  findNodeById,
+  formatMemberOptionLabel,
+  getAllBranchIds,
+  getAllLeafIds,
+  getNodeCheckState,
+  toggleNodeCheckState,
+} from './resultsTableUtils';
 
-const MEMBER_OPTIONS = ['All Girders', 'Girder 1', 'Girder 2', 'Girder 3', 'Girder 4', 'Girder 5'];
-const LOAD_CASE_OPTIONS = ['Dead Load', 'Live Load', 'Wind Load', 'Seismic Load', 'Temperature Load', 'Envelope'];
-
-// Helper to gather all leaf IDs in a tree
-function getAllLeafIds(nodes: ResultsTreeNode[]): string[] {
-  const ids: string[] = [];
-  function traverse(n: ResultsTreeNode) {
-    if (!n.children || n.children.length === 0) {
-      ids.push(n.id);
-    } else {
-      n.children.forEach(traverse);
-    }
-  }
-  nodes.forEach(traverse);
-  return ids;
+interface ResultsTreeProps {
+  nodes: ResultsTableCategoryNode[];
+  checkedIds: Set<string>;
+  expandedBranchIds: Set<string>;
+  allowedLeafIds?: Set<string>;
+  activeTableId?: string | null;
+  showChevrons?: boolean;
+  rowClickMode: 'toggle-check' | 'select-preview';
+  onToggleExpand: (nodeId: string) => void;
+  onToggleCheck: (node: ResultsTableCategoryNode) => void;
+  onSelectLeaf?: (node: ResultsTableCategoryNode) => void;
+  onSelectBranch?: (node: ResultsTableCategoryNode) => void;
+  ariaLabel?: string;
 }
 
-// Helper to find a node by ID
-function findNodeById(nodes: ResultsTreeNode[], id: string): ResultsTreeNode | null {
-  for (const n of nodes) {
-    if (n.id === id) return n;
-    if (n.children) {
-      const found = findNodeById(n.children, id);
-      if (found) return found;
-    }
-  }
-  return null;
-}
-
-// Helper to gather all leaf IDs under a specific node
-function getNodeLeafIds(node: ResultsTreeNode): string[] {
-  if (!node.children || node.children.length === 0) {
-    return [node.id];
-  }
-  const ids: string[] = [];
-  function traverse(n: ResultsTreeNode) {
-    if (!n.children || n.children.length === 0) {
-      ids.push(n.id);
-    } else {
-      n.children.forEach(traverse);
-    }
-  }
-  node.children.forEach(traverse);
-  return ids;
-}
-
-// Helper to filter tree to only branches and leaves in a set of IDs
-function filterTreeByLeafIds(nodes: ResultsTreeNode[], leafIds: Set<string>): ResultsTreeNode[] {
-  const result: ResultsTreeNode[] = [];
-  for (const node of nodes) {
-    if (node.children && node.children.length > 0) {
-      const filteredChildren = filterTreeByLeafIds(node.children, leafIds);
-      if (filteredChildren.length > 0) {
-        result.push({
-          ...node,
-          children: filteredChildren,
-        });
+const TreeCheckbox: React.FC<{
+  state: TreeCheckState;
+  label: string;
+  onToggle: (e: React.SyntheticEvent) => void;
+}> = ({ state, label, onToggle }) => (
+  <button
+    type="button"
+    role="checkbox"
+    aria-checked={state === 'indeterminate' ? 'mixed' : state === 'checked'}
+    aria-label={`Select ${label}`}
+    onClick={onToggle}
+    onKeyDown={(e) => {
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        onToggle(e);
       }
-    } else if (leafIds.has(node.id)) {
-      result.push(node);
-    }
-  }
-  return result;
-}
+    }}
+    className="mr-2 inline-flex h-[14px] w-[14px] shrink-0 cursor-pointer items-center justify-center rounded-[3px] border border-[#90AF13] bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#90AF13]"
+  >
+    {state === 'checked' && (
+      <svg width="10" height="8" viewBox="0 0 10 8" aria-hidden="true">
+        <path
+          d="M1.2 4.1L3.6 6.5L8.8 1.3"
+          fill="none"
+          stroke="#90AF13"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    )}
+    {state === 'indeterminate' && (
+      <svg width="8" height="2" viewBox="0 0 8 2" aria-hidden="true">
+        <line
+          x1="0.8"
+          y1="1"
+          x2="7.2"
+          y2="1"
+          stroke="#90AF13"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+      </svg>
+    )}
+  </button>
+);
 
-export const GenerateResultsDialog: React.FC = () => {
-  const isOpen = useBridgeStore((s) => s.isGenerateResultsModalOpen);
-  const setOpen = useBridgeStore((s) => s.setGenerateResultsModalOpen);
-
-  // Wizard step: 'select' (Generate Results Table) | 'export' (Export Results)
-  const [step, setStep] = useState<'select' | 'export'>('select');
-
-  // Filters
-  const [selectedMember, setSelectedMember] = useState<string>('All Girders');
-  const [selectedLoadCase, setSelectedLoadCase] = useState<string>('Dead Load');
-
-  // Checked state for leaf tables in Step 1 (all unchecked by default per spec)
-  const allLeafIds = useMemo(() => getAllLeafIds(mockResultsTreeData), []);
-  const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
-
-  // Expand / collapse for tree branches (all expanded by default)
-  const allBranchIds = useMemo(() => {
-    const ids: string[] = [];
-    function traverse(n: ResultsTreeNode) {
-      if (n.children && n.children.length > 0) {
-        ids.push(n.id);
-        n.children.forEach(traverse);
-      }
-    }
-    mockResultsTreeData.forEach(traverse);
-    return ids;
-  }, []);
-  const [expandedBranchIds, setExpandedBranchIds] = useState<Set<string>>(() => new Set(allBranchIds));
-
-  // Active table selected for preview / highlighting
-  const [activeTableId, setActiveTableId] = useState<string | null>(null);
-
-  // Left panel collapsed state in Step 2 (Export Results)
-  const [isLeftPanelCollapsed, setIsLeftPanelCollapsed] = useState<boolean>(false);
-
-  // Step 2 snapshot of selected table IDs from Step 1
-  const [receivedTableIds, setReceivedTableIds] = useState<string[]>([]);
-
-  // Step 2 export selection: which of the received tables to actually export (starts empty / unchecked by default)
-  const [exportCheckedIds, setExportCheckedIds] = useState<Set<string>>(new Set());
-
-  // Validation popup
-  const [showValidationPopup, setShowValidationPopup] = useState<boolean>(false);
-
-  // Tree filtered for Step 2
-  const prunedExportTree = useMemo(() => {
-    return filterTreeByLeafIds(mockResultsTreeData, new Set(receivedTableIds));
-  }, [receivedTableIds]);
-
-  // Close on Escape key (dismiss validation popup first if open)
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        if (showValidationPopup) {
-          setShowValidationPopup(false);
-        } else {
-          setOpen(false);
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, setOpen, showValidationPopup]);
-
-  if (!isOpen) return null;
-
-  // Toggle branch expansion
-  const toggleExpand = (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setExpandedBranchIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  };
-
-  // Toggle check in Step 1
-  const handleToggleCheckStep1 = (node: ResultsTreeNode, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const leafIds = getNodeLeafIds(node);
-    setCheckedIds((prev) => {
-      const next = new Set(prev);
-      const allChecked = leafIds.every((id) => next.has(id));
-      if (allChecked) {
-        leafIds.forEach((id) => next.delete(id));
-      } else {
-        leafIds.forEach((id) => next.add(id));
-      }
-      return next;
-    });
-  };
-
-  // Select All & Clear All in Step 1
-  const handleSelectAllStep1 = () => {
-    setCheckedIds(new Set(allLeafIds));
-  };
-  const handleClearAllStep1 = () => {
-    setCheckedIds(new Set());
-  };
-
-  // Check state helper for Step 1
-  const getCheckStateStep1 = (node: ResultsTreeNode): 'checked' | 'unchecked' | 'indeterminate' => {
-    const leafIds = getNodeLeafIds(node);
-    const count = leafIds.filter((id) => checkedIds.has(id)).length;
-    if (count === 0) return 'unchecked';
-    if (count === leafIds.length) return 'checked';
-    return 'indeterminate';
-  };
-
-  // Toggle check in Step 2 (operates strictly on exportCheckedIds)
-  const handleToggleCheckStep2 = (node: ResultsTreeNode, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const leafIds = getNodeLeafIds(node).filter((id) => receivedTableIds.includes(id));
-    setExportCheckedIds((prev) => {
-      const next = new Set(prev);
-      const allChecked = leafIds.every((id) => next.has(id));
-      if (allChecked) {
-        leafIds.forEach((id) => next.delete(id));
-      } else {
-        leafIds.forEach((id) => next.add(id));
-      }
-      return next;
-    });
-  };
-
-  // Select All & Clear All in Step 2
-  const handleExportSelectAll = () => {
-    setExportCheckedIds(new Set(receivedTableIds));
-  };
-  const handleExportClearAll = () => {
-    setExportCheckedIds(new Set());
-  };
-
-  // Check state helper for Step 2
-  const getCheckStateStep2 = (node: ResultsTreeNode): 'checked' | 'unchecked' | 'indeterminate' => {
-    const leafIds = getNodeLeafIds(node).filter((id) => receivedTableIds.includes(id));
-    if (leafIds.length === 0) return 'unchecked';
-    const count = leafIds.filter((id) => exportCheckedIds.has(id)).length;
-    if (count === 0) return 'unchecked';
-    if (count === leafIds.length) return 'checked';
-    return 'indeterminate';
-  };
-
-  // Active table node lookup for preview
-  const activeTableNode = activeTableId ? findNodeById(mockResultsTreeData, activeTableId) : null;
-  const activeTableData: ResultsTableData | null = activeTableNode?.tableData || null;
-
-  // Handle Export CSV
-  const handleExportCSV = () => {
-    const tablesToExport: { title: string; data: ResultsTableData }[] = [];
-    receivedTableIds.forEach((id) => {
-      if (exportCheckedIds.has(id)) {
-        const node = findNodeById(mockResultsTreeData, id);
-        if (node?.tableData) {
-          tablesToExport.push({ title: node.label, data: node.tableData });
-        }
-      }
-    });
-
-    if (tablesToExport.length === 0) {
-      setShowValidationPopup(true);
-      return;
-    }
-
-    let csvContent = '';
-    tablesToExport.forEach(({ title, data }, idx) => {
-      if (idx > 0) csvContent += '\n\n';
-      csvContent += `=== ${title} ===\n`;
-      csvContent += data.headers.join(',') + '\n';
-      data.rows.forEach((row) => {
-        csvContent += row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',') + '\n';
-      });
-    });
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `OsdagBridge_Results_${selectedMember.replace(/\s+/g, '_')}_${Date.now()}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  // Recursive Tree Node Renderer
-  const renderTree = (nodes: ResultsTreeNode[], depth = 0, isExportStep = false): React.ReactNode => {
-    return nodes.map((node) => {
+/** Selection and export use the same tree. The row action depends on whether the user is choosing tables or previewing one. */
+const ResultsTree: React.FC<ResultsTreeProps> = ({
+  nodes,
+  checkedIds,
+  expandedBranchIds,
+  allowedLeafIds,
+  activeTableId,
+  showChevrons = true,
+  rowClickMode,
+  onToggleExpand,
+  onToggleCheck,
+  onSelectLeaf,
+  onSelectBranch,
+  ariaLabel = 'Results tables tree',
+}) => {
+  const renderNodes = (items: ResultsTableCategoryNode[], depth: number): React.ReactNode =>
+    items.map((node) => {
       const isBranch = Boolean(node.children && node.children.length > 0);
       const isExpanded = expandedBranchIds.has(node.id);
-      const checkState = isExportStep ? getCheckStateStep2(node) : getCheckStateStep1(node);
-      const isSelected = activeTableId === node.id;
+      const checkState = getNodeCheckState(node, checkedIds, allowedLeafIds);
+      const isActive = !isBranch && activeTableId === node.id;
+      const baseIndent = showChevrons ? 8 : 12;
 
-      // In Step 1, indent matches desktop_ref_1.png (depth 0: 14px, depth 1: 30px, depth 2: 46px)
-      // In Step 2, indent accommodates small chevron arrow
-      const paddingLeft = isExportStep ? `${depth * 18 + 8}px` : `${depth * 18 + 14}px`;
+      const onTreeItemClicked = () => {
+        if (rowClickMode === 'toggle-check') {
+          onToggleCheck(node);
+          return;
+        }
+        if (isBranch) {
+          onSelectBranch?.(node);
+        } else {
+          onSelectLeaf?.(node);
+        }
+      };
 
       return (
-        <div key={node.id} style={{ display: 'flex', flexDirection: 'column' }}>
+        <div key={node.id} role="none" className="flex flex-col">
           <div
-            onClick={() => {
-              if (isBranch) {
-                setExpandedBranchIds((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(node.id)) next.delete(node.id);
-                  else next.add(node.id);
-                  return next;
-                });
-              } else {
-                setActiveTableId(node.id);
+            role="treeitem"
+            aria-expanded={isBranch ? isExpanded : undefined}
+            aria-selected={isActive}
+            tabIndex={0}
+            onClick={onTreeItemClicked}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onTreeItemClicked();
+              } else if (isBranch && e.key === 'ArrowRight' && !isExpanded) {
+                e.preventDefault();
+                onToggleExpand(node.id);
+              } else if (isBranch && e.key === 'ArrowLeft' && isExpanded) {
+                e.preventDefault();
+                onToggleExpand(node.id);
               }
             }}
-            style={{
-              height: '24px',
-              display: 'flex',
-              alignItems: 'center',
-              paddingLeft,
-              paddingRight: '8px',
-              cursor: 'pointer',
-              background: isSelected ? '#d8e6a5' : 'transparent',
-              borderLeft: isSelected ? '4px solid #f39c12' : '4px solid transparent',
-              transition: 'background-color 0.1s ease',
-              boxSizing: 'border-box',
-              userSelect: 'none',
-            }}
-            onMouseEnter={(e) => {
-              if (!isSelected) {
-                (e.currentTarget as HTMLElement).style.backgroundColor = '#f7f9f0';
-              }
-            }}
-            onMouseLeave={(e) => {
-              if (!isSelected) {
-                (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent';
-              }
-            }}
+            style={{ paddingLeft: `${depth * 18 + baseIndent}px` }}
+            className={`flex min-h-[26px] cursor-pointer select-none items-center pr-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#90AF13] ${
+              isActive
+                ? 'border-l-4 border-l-[#f39c12] bg-[#90AF13]/25'
+                : 'border-l-4 border-l-transparent hover:bg-[#90AF13]/15'
+            }`}
           >
-            {/* In Step 2, show small chevron for branches */}
-            {isExportStep && isBranch ? (
-              <span
-                onClick={(e) => toggleExpand(node.id, e)}
-                style={{
-                  width: '12px',
-                  fontSize: '9px',
-                  color: '#666666',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginRight: '2px',
-                  cursor: 'pointer',
-                }}
-              >
-                {isExpanded ? '▼' : '▶'}
-              </span>
-            ) : isExportStep ? (
-              <span style={{ width: '14px' }} />
+            {showChevrons ? (
+              isBranch ? (
+                <button
+                  type="button"
+                  aria-label={isExpanded ? `Collapse ${node.label}` : `Expand ${node.label}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleExpand(node.id);
+                  }}
+                  className="mr-1 inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[9px] text-[#666666] hover:text-[#1f1f1f]"
+                >
+                  {isExpanded ? '▼' : '▶'}
+                </button>
+              ) : (
+                <span className="mr-1 inline-block w-4 shrink-0" aria-hidden="true" />
+              )
             ) : null}
 
-            {/* Custom Checkbox */}
-            <div
-              onClick={(e) => {
-                if (isExportStep) {
-                  handleToggleCheckStep2(node, e);
-                } else {
-                  handleToggleCheckStep1(node, e);
-                }
+            <TreeCheckbox
+              state={checkState}
+              label={node.label}
+              onToggle={(e) => {
+                e.stopPropagation();
+                onToggleCheck(node);
               }}
-              style={{
-                width: '13px',
-                height: '13px',
-                borderRadius: '2.5px',
-                border: '1px solid #90AF13',
-                marginRight: '8px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: checkState === 'checked' || checkState === 'indeterminate' ? '#90AF13' : '#ffffff',
-                cursor: 'pointer',
-                flexShrink: 0,
-                boxSizing: 'border-box',
-              }}
-            >
-              {checkState === 'checked' && (
-                <svg width="9" height="7" viewBox="0 0 9 7" style={{ display: 'block' }}>
-                  <path
-                    d="M1 3.5L3.2 5.7L8 1"
-                    fill="none"
-                    stroke="#ffffff"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              )}
-              {checkState === 'indeterminate' && (
-                <svg width="8" height="2" viewBox="0 0 8 2" style={{ display: 'block' }}>
-                  <line x1="0.5" y1="1" x2="7.5" y2="1" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" />
-                </svg>
-              )}
-            </div>
+            />
 
-            {/* Node Label */}
             <span
-              style={{
-                fontSize: '12px',
-                color: '#1f1f1f',
-                fontWeight: isBranch ? 500 : 400,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
+              className={`truncate text-[12px] text-main ${
+                isBranch ? 'font-medium' : 'font-normal'
+              }`}
+              title={node.label}
             >
               {node.label}
             </span>
           </div>
 
-          {/* Child nodes */}
-          {isBranch && isExpanded && node.children && (
-            <div>{renderTree(node.children, depth + 1, isExportStep)}</div>
-          )}
+          {isBranch && isExpanded && node.children ? (
+            <div role="group">{renderNodes(node.children, depth + 1)}</div>
+          ) : null}
         </div>
       );
     });
-  };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={step === 'select' ? 'Generate Results Table' : 'Export Results'}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0, 0, 0, 0.45)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1100,
-        padding: '12px',
-      }}
-      onClick={(e) => e.stopPropagation()}
-      onPointerDown={(e) => e.stopPropagation()}
-      onMouseDown={(e) => e.stopPropagation()}
-    >
-      <style>{`
-        .osdag-tree-scroll::-webkit-scrollbar {
-          width: 8px;
-          height: 8px;
-        }
-        .osdag-tree-scroll::-webkit-scrollbar-track {
-          background: transparent;
-        }
-        .osdag-tree-scroll::-webkit-scrollbar-thumb {
-          background: #a8a8a8;
-          border-radius: 4px;
-        }
-        .osdag-tree-scroll::-webkit-scrollbar-thumb:hover {
-          background: #888888;
-        }
-      `}</style>
+    <div role="tree" aria-label={ariaLabel} className="flex flex-col">
+      {renderNodes(nodes, 0)}
+    </div>
+  );
+};
 
-      {/* Modal Window — desktop shell matching 1080x710px, 1px solid #90AF13, 0 border-radius */}
-      <div
-        className="resize overflow-hidden"
-        style={{
-          width: '1080px',
-          minWidth: '780px',
-          maxWidth: '96vw',
-          height: '710px',
-          minHeight: '480px',
-          maxHeight: '96vh',
-          background: '#ffffff',
-          border: '1px solid #90AF13',
-          boxShadow: '0 12px 40px rgba(0, 0, 0, 0.3)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          resize: 'both',
-          position: 'relative',
-          boxSizing: 'border-box',
-        }}
-        onClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-        onMouseDown={(e) => e.stopPropagation()}
+interface GenerateResultsPageProps {
+  treeNodes: ResultsTableCategoryNode[];
+  checkedIds: Set<string>;
+  expandedBranchIds: Set<string>;
+  members: string[];
+  loadCases: string[];
+  selectedMember: string;
+  selectedLoadCase: string;
+  onSelectMember: (member: string) => void;
+  onSelectLoadCase: (loadCase: string) => void;
+  onToggleExpand: (nodeId: string) => void;
+  onToggleCheck: (node: ResultsTableCategoryNode) => void;
+  onSelectAll: () => void;
+  onClearAll: () => void;
+}
+
+const toolbarBtnClass =
+  'cursor-pointer rounded-[6px] border border-[#90AF13] bg-surface px-3 py-1 text-[12px] font-medium text-main transition-colors hover:bg-[#90AF13] hover:text-white active:bg-[#7a9a10] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#90AF13]';
+
+const GenerateResultsPage: React.FC<GenerateResultsPageProps> = ({
+  treeNodes,
+  checkedIds,
+  expandedBranchIds,
+  members,
+  loadCases,
+  selectedMember,
+  selectedLoadCase,
+  onSelectMember,
+  onSelectLoadCase,
+  onToggleExpand,
+  onToggleCheck,
+  onSelectAll,
+  onClearAll,
+}) => {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3.5 sm:flex-row bg-surface px-[18px] pb-2 pt-[18px]">
+
+      <section
+        aria-label="Select Tables"
+        className="flex min-h-0 min-w-0 flex-[2] flex-col rounded-md border border-[#90AF13] bg-surface px-3.5 py-3"
       >
-        {/* Custom Title Bar — 32px height, #f4f4f4 bg, 1px solid #90AF13 bottom border */}
-        <div
-          style={{
-            height: '32px',
-            background: '#f4f4f4',
-            borderBottom: '1px solid #90AF13',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingLeft: '8px',
-            userSelect: 'none',
-            boxSizing: 'border-box',
-            flexShrink: 0,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <img
-              src="/vectors/Osdag_logo.svg"
-              alt="Osdag"
-              width={18}
-              height={18}
-              style={{ display: 'block' }}
-            />
-            <span
-              style={{
-                fontSize: '12px',
-                fontWeight: 500,
-                color: '#1f1f1f',
-              }}
-            >
-              {step === 'select' ? 'Generate Results Table' : 'Export Results'}
-            </span>
+        <div className="mb-3 flex shrink-0 items-center justify-between gap-2">
+          <h2 className="m-0 text-[13px] font-bold text-main">Select Tables</h2>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={onSelectAll} className={toolbarBtnClass}>
+              Select All
+            </button>
+            <button type="button" onClick={onClearAll} className={toolbarBtnClass}>
+              Clear All
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            aria-label="Close"
-            className="dialog-close-btn"
-          >
-            ✕
-          </button>
         </div>
 
-        {/* ── STEP 1: Generate Results Table ─────────────────────────── */}
-        {step === 'select' && (
-          <div
-            style={{
-              flex: 1,
-              minHeight: 0,
-              display: 'flex',
-              gap: '16px',
-              padding: '14px 16px 10px 16px',
-              boxSizing: 'border-box',
-              background: '#ffffff',
-            }}
-          >
-            {/* Left Card: Select Tables */}
-            <div
-              style={{
-                flex: 1,
-                minWidth: 0,
-                border: '1px solid #90AF13',
-                borderRadius: '10px',
-                padding: '12px 14px',
-                background: '#ffffff',
-                display: 'flex',
-                flexDirection: 'column',
-                boxSizing: 'border-box',
-              }}
-            >
-              {/* Header: Title + Select All / Clear All */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexShrink: 0,
-                  marginBottom: '10px',
-                }}
-              >
-                <span style={{ fontSize: '12px', fontWeight: 700, color: '#1f1f1f' }}>Select Tables</span>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button
-                    type="button"
-                    onClick={handleSelectAllStep1}
-                    style={{
-                      padding: '3px 12px',
-                      fontSize: '11px',
-                      fontWeight: 500,
-                      color: '#222222',
-                      background: '#ffffff',
-                      border: '1px solid #999999',
-                      borderRadius: '4px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Select All
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleClearAllStep1}
-                    style={{
-                      padding: '3px 12px',
-                      fontSize: '11px',
-                      fontWeight: 500,
-                      color: '#222222',
-                      background: '#ffffff',
-                      border: '1px solid #999999',
-                      borderRadius: '4px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Clear All
-                  </button>
-                </div>
-              </div>
-
-              {/* Scrollable Tree View */}
-              <div
-                className="osdag-tree-scroll"
-                style={{
-                  flex: 1,
-                  minHeight: 0,
-                  overflowY: 'auto',
-                  overflowX: 'hidden',
-                  paddingRight: '6px',
-                }}
-              >
-                {renderTree(mockResultsTreeData, 0, false)}
-              </div>
+        <div className="osdag-scrollbar min-h-0 flex-1 overflow-auto pr-1">
+          {treeNodes.length === 0 ? (
+            <div className="py-8 text-center text-[12px] text-muted">
+              No result tables configured.
             </div>
-
-            {/* Right Card: Member & Load Case Selectors */}
-            <div
-              style={{
-                width: '330px',
-                flexShrink: 0,
-                border: '1px solid #90AF13',
-                borderRadius: '10px',
-                padding: '16px 18px',
-                background: '#ffffff',
-                display: 'flex',
-                flexDirection: 'column',
-                boxSizing: 'border-box',
-              }}
-            >
-              {/* Member Selector */}
-              <div style={{ display: 'flex', flexDirection: 'column', marginBottom: '18px' }}>
-                <label style={{ fontSize: '12px', fontWeight: 700, color: '#1f1f1f', marginBottom: '6px' }}>
-                  Member
-                </label>
-                <div style={{ position: 'relative', height: '32px' }}>
-                  <select
-                    value={selectedMember}
-                    onChange={(e) => setSelectedMember(e.target.value)}
-                    style={{
-                      width: '100%',
-                      height: '32px',
-                      border: '1.5px solid #222222',
-                      borderRadius: '6px',
-                      padding: '0 32px 0 12px',
-                      fontSize: '12px',
-                      color: '#1f1f1f',
-                      background: '#ffffff',
-                      appearance: 'none',
-                      WebkitAppearance: 'none',
-                      outline: 'none',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {MEMBER_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                  <div
-                    style={{
-                      position: 'absolute',
-                      right: '8px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      pointerEvents: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 18 18">
-                      <circle cx="9" cy="9" r="7.5" fill="none" stroke="#222222" strokeWidth="1.4" />
-                      <polygon points="6,7.5 12,7.5 9,11.5" fill="#222222" />
-                    </svg>
-                  </div>
-                </div>
-              </div>
-
-              {/* Load Case Selector */}
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <label style={{ fontSize: '12px', fontWeight: 700, color: '#1f1f1f', marginBottom: '6px' }}>
-                  Load Case
-                </label>
-                <div style={{ position: 'relative', height: '32px' }}>
-                  <select
-                    value={selectedLoadCase}
-                    onChange={(e) => setSelectedLoadCase(e.target.value)}
-                    style={{
-                      width: '100%',
-                      height: '32px',
-                      border: '1.5px solid #222222',
-                      borderRadius: '6px',
-                      padding: '0 32px 0 12px',
-                      fontSize: '12px',
-                      color: '#1f1f1f',
-                      background: '#ffffff',
-                      appearance: 'none',
-                      WebkitAppearance: 'none',
-                      outline: 'none',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {LOAD_CASE_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                  <div
-                    style={{
-                      position: 'absolute',
-                      right: '8px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      pointerEvents: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 18 18">
-                      <circle cx="9" cy="9" r="7.5" fill="none" stroke="#222222" strokeWidth="1.4" />
-                      <polygon points="6,7.5 12,7.5 9,11.5" fill="#222222" />
-                    </svg>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ── STEP 2: Export Results ─────────────────────────────────── */}
-        {step === 'export' && (
-          <div
-            style={{
-              flex: 1,
-              minHeight: 0,
-              display: 'flex',
-              gap: '16px',
-              padding: '14px 16px 10px 16px',
-              boxSizing: 'border-box',
-              background: '#ffffff',
-              position: 'relative',
-            }}
-          >
-            {/* Left Collapsible Panel / Rail */}
-            {!isLeftPanelCollapsed ? (
-              <div
-                style={{
-                  width: '300px',
-                  flexShrink: 0,
-                  border: '1px solid #90AF13',
-                  borderRadius: '10px',
-                  padding: '12px 14px',
-                  background: '#ffffff',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  position: 'relative',
-                  boxSizing: 'border-box',
-                }}
-              >
-                {/* Top Action Row: Back, Select All, Clear All */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    marginBottom: '10px',
-                    flexShrink: 0,
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStep('select');
-                      setActiveTableId(null);
-                    }}
-                    style={{
-                      padding: '3px 12px',
-                      fontSize: '11px',
-                      fontWeight: 500,
-                      color: '#222222',
-                      background: '#ffffff',
-                      border: '1px solid #999999',
-                      borderRadius: '4px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    ← Back
-                  </button>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button
-                      type="button"
-                      onClick={handleExportSelectAll}
-                      style={{
-                        padding: '3px 12px',
-                        fontSize: '11px',
-                        fontWeight: 500,
-                        color: '#222222',
-                        background: '#ffffff',
-                        border: '1px solid #999999',
-                        borderRadius: '4px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Select All
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleExportClearAll}
-                      style={{
-                        padding: '3px 12px',
-                        fontSize: '11px',
-                        fontWeight: 500,
-                        color: '#222222',
-                        background: '#ffffff',
-                        border: '1px solid #999999',
-                        borderRadius: '4px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Clear All
-                    </button>
-                  </div>
-                </div>
-
-                {/* Pruned Tree View for Export Step */}
-                <div
-                  className="osdag-tree-scroll"
-                  style={{
-                    flex: 1,
-                    minHeight: 0,
-                    overflowY: 'auto',
-                    overflowX: 'hidden',
-                    paddingRight: '6px',
-                  }}
-                >
-                  {prunedExportTree.length === 0 ? (
-                    <div
-                      style={{
-                        padding: '16px',
-                        fontSize: '12px',
-                        color: '#999999',
-                        textAlign: 'center',
-                      }}
-                    >
-                      No tables selected
-                    </div>
-                  ) : (
-                    renderTree(prunedExportTree, 0, true)
-                  )}
-                </div>
-
-                {/* Green Collapse Pill Button (◄) on right border */}
-                <button
-                  type="button"
-                  onClick={() => setIsLeftPanelCollapsed(true)}
-                  aria-label="Collapse Table Selection"
-                  title="Collapse Table Selection"
-                  style={{
-                    position: 'absolute',
-                    right: '-9px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    width: '18px',
-                    height: '42px',
-                    borderRadius: '9px',
-                    background: '#78980a',
-                    border: 'none',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    padding: 0,
-                    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.25)',
-                    zIndex: 10,
-                  }}
-                >
-                  <svg width="6" height="10" viewBox="0 0 6 10">
-                    <path
-                      d="M5 1L1 5L5 9"
-                      fill="none"
-                      stroke="#ffffff"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
-              </div>
-            ) : (
-              /* Collapsed Left Rail: "SELECT TABLES" */
-              <div
-                style={{
-                  width: '42px',
-                  flexShrink: 0,
-                  height: '100%',
-                  border: '1px solid #90AF13',
-                  borderRadius: '10px',
-                  background: '#ffffff',
-                  position: 'relative',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxSizing: 'border-box',
-                }}
-              >
-                <span
-                  style={{
-                    writingMode: 'vertical-rl',
-                    transform: 'rotate(180deg)',
-                    letterSpacing: '4px',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    color: '#1f1f1f',
-                    userSelect: 'none',
-                  }}
-                >
-                  SELECT TABLES
-                </span>
-
-                {/* Green Expand Pill Button (►) on right border */}
-                <button
-                  type="button"
-                  onClick={() => setIsLeftPanelCollapsed(false)}
-                  aria-label="Expand Table Selection"
-                  title="Expand Table Selection"
-                  style={{
-                    position: 'absolute',
-                    right: '-9px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    width: '18px',
-                    height: '42px',
-                    borderRadius: '9px',
-                    background: '#78980a',
-                    border: 'none',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    padding: 0,
-                    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.25)',
-                    zIndex: 10,
-                  }}
-                >
-                  <svg width="6" height="10" viewBox="0 0 6 10">
-                    <path
-                      d="M1 1L5 5L1 9"
-                      fill="none"
-                      stroke="#ffffff"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
-              </div>
-            )}
-
-            {/* Right Preview Panel */}
-            <div
-              style={{
-                flex: 1,
-                minWidth: 0,
-                height: '100%',
-                border: '1px solid #90AF13',
-                borderRadius: '10px',
-                background: '#ffffff',
-                display: 'flex',
-                flexDirection: 'column',
-                overflow: 'hidden',
-                boxSizing: 'border-box',
-              }}
-            >
-              {!activeTableData ? (
-                /* Empty State matching desktop_ref_4.png */
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                  {/* Top Grey Table Header Strip */}
-                  <div
-                    style={{
-                      height: '34px',
-                      background: '#cccccc',
-                      borderTopLeftRadius: '9px',
-                      borderTopRightRadius: '9px',
-                      flexShrink: 0,
-                    }}
-                  />
-                  {/* Empty state text in center */}
-                  <div
-                    style={{
-                      flex: 1,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '12px',
-                      color: '#999999',
-                      userSelect: 'none',
-                    }}
-                  >
-                    Select a table to preview values
-                  </div>
-                </div>
-              ) : (
-                /* Active Table Data View */
-                <div
-                  className="osdag-tree-scroll"
-                  style={{
-                    flex: 1,
-                    minHeight: 0,
-                    overflow: 'auto',
-                    display: 'flex',
-                    flexDirection: 'column',
-                  }}
-                >
-                  <table
-                    style={{
-                      width: '100%',
-                      borderCollapse: 'collapse',
-                      fontSize: '11.5px',
-                    }}
-                  >
-                    <thead>
-                      <tr>
-                        {activeTableData.headers.map((h, idx) => (
-                          <th
-                            key={idx}
-                            style={{
-                              background: '#78980a',
-                              color: '#ffffff',
-                              padding: '7px 10px',
-                              fontWeight: 700,
-                              textAlign: 'left',
-                              border: '1px solid #6b8809',
-                              whiteSpace: 'nowrap',
-                              borderTopLeftRadius: idx === 0 ? '9px' : '0',
-                              borderTopRightRadius: idx === activeTableData.headers.length - 1 ? '9px' : '0',
-                            }}
-                          >
-                            {h}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {activeTableData.rows.map((row, rIdx) => (
-                        <tr
-                          key={rIdx}
-                          style={{
-                            backgroundColor: rIdx % 2 === 1 ? '#fcfcfc' : '#ffffff',
-                          }}
-                        >
-                          {row.map((cell, cIdx) => (
-                            <td
-                              key={cIdx}
-                              style={{
-                                padding: '6px 10px',
-                                border: '1px solid #e0e0e0',
-                                color: '#1f1f1f',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {String(cell)}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ── Bottom Action Bar (Cancel / Show Selections / Export) ─── */}
-        <div
-          style={{
-            height: '52px',
-            background: '#ffffff',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: '12px',
-            padding: '0 20px',
-            boxSizing: 'border-box',
-            flexShrink: 0,
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            className="dialog-action-btn"
-            style={{ padding: '6px 28px' }}
-          >
-            Cancel
-          </button>
-
-          {step === 'select' ? (
-            <button
-              type="button"
-              onClick={() => {
-                if (checkedIds.size === 0) {
-                  setShowValidationPopup(true);
-                  return;
-                }
-                // Snapshot selected leaf IDs → receivedTableIds; reset export selection
-                setReceivedTableIds(Array.from(checkedIds));
-                setExportCheckedIds(new Set());
-                setActiveTableId(null);
-                setIsLeftPanelCollapsed(false);
-                setStep('export');
-              }}
-              className="dialog-action-btn"
-            >
-              Show Selections
-            </button>
           ) : (
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              className="dialog-action-btn"
-              style={{ padding: '6px 28px' }}
-            >
-              Export
-            </button>
+            <ResultsTree
+              nodes={treeNodes}
+              checkedIds={checkedIds}
+              expandedBranchIds={expandedBranchIds}
+              showChevrons={false}
+              rowClickMode="toggle-check"
+              onToggleExpand={onToggleExpand}
+              onToggleCheck={onToggleCheck}
+              ariaLabel="Available result tables"
+            />
           )}
         </div>
+      </section>
 
-        {/* ── Desktop Validation Popup Modal ("No Table Selected") ───── */}
-        {showValidationPopup && (
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="validation-dialog-title"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              background: 'rgba(0, 0, 0, 0.35)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              zIndex: 50,
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-            }}
-            onPointerDown={(e) => e.stopPropagation()}
+      <section
+        aria-label="Result Filters"
+        className="order-first grid min-w-0 grid-cols-2 gap-3 sm:order-last sm:flex sm:flex-[1.2] sm:flex-col sm:gap-4 rounded-md border border-[#90AF13] bg-surface px-4 py-3.5"
+      >
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="generate-results-member-select"
+            className="text-[13px] font-bold text-main"
           >
-            <div
-              style={{
-                width: '312px',
-                height: '153px',
-                background: '#ffffff',
-                border: '1px solid #90AF13',
-                boxShadow: '0 8px 30px rgba(0, 0, 0, 0.35)',
-                display: 'flex',
-                flexDirection: 'column',
-                overflow: 'hidden',
-                position: 'relative',
-                boxSizing: 'border-box',
-              }}
+            Member
+          </label>
+          <div className="relative h-8 text-main">
+            <select
+              id="generate-results-member-select"
+              value={selectedMember}
+              onChange={(e) => onSelectMember(e.target.value)}
+              className={dialogSelectClass}
             >
-              {/* Title Bar with green bottom line */}
-              <div
-                style={{
-                  height: '32px',
-                  background: '#f4f4f4',
-                  borderBottom: '1px solid #90AF13',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  paddingLeft: '8px',
-                  userSelect: 'none',
-                  boxSizing: 'border-box',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <img
-                    src="/vectors/Osdag_logo.svg"
-                    alt="Osdag"
-                    width={18}
-                    height={18}
-                    style={{ display: 'block' }}
-                  />
-                  <span
-                    id="validation-dialog-title"
-                    style={{
-                      fontSize: '12px',
-                      fontWeight: 400,
-                      color: '#1f1f1f',
-                    }}
-                  >
-                    No Table Selected
-                  </span>
-                </div>
+              <option value={ALL_GIRDERS_OPTION}>{ALL_GIRDERS_OPTION}</option>
+              {members.map((member) => (
+                <option key={member} value={member}>
+                  {formatMemberOptionLabel(member)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowValidationPopup(false)}
-                  aria-label="Close"
-                  className="dialog-close-btn dialog-close-btn--small"
-                >
-                  <svg
-                    width="9"
-                    height="9"
-                    viewBox="0 0 9 9"
-                    strokeWidth="1.1"
-                    strokeLinecap="round"
-                    aria-hidden="true"
-                  >
-                    <line x1="0.5" y1="0.5" x2="8.5" y2="8.5" />
-                    <line x1="8.5" y1="0.5" x2="0.5" y2="8.5" />
-                  </svg>
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="generate-results-load-case-select"
+            className="text-[13px] font-bold text-main"
+          >
+            Load Case
+          </label>
+          <div className="relative h-8 text-main">
+            <select
+              id="generate-results-load-case-select"
+              value={selectedLoadCase}
+              disabled={loadCases.length === 0}
+              onChange={(e) => onSelectLoadCase(e.target.value)}
+              className={dialogSelectClass}
+            >
+              <option value={ALL_LOAD_CASES_OPTION}>{ALL_LOAD_CASES_OPTION}</option>
+              {loadCases.map((loadCase) => (
+                <option key={loadCase} value={loadCase}>
+                  {loadCase}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+};
+
+interface ExportTablePageProps {
+  prunedTree: ResultsTableCategoryNode[];
+  receivedLeafIds: Set<string>;
+  exportCheckedIds: Set<string>;
+  expandedBranchIds: Set<string>;
+  activeTableId: string | null;
+  activeTableLabel: string | null;
+  activeTable: ResultsTableContent | null;
+  isLeftPanelCollapsed: boolean;
+  onToggleCollapse: () => void;
+  onBack: () => void;
+  onSelectAll: () => void;
+  onClearAll: () => void;
+  onToggleExpand: (nodeId: string) => void;
+  onToggleCheck: (node: ResultsTableCategoryNode) => void;
+  onSelectLeaf: (node: ResultsTableCategoryNode) => void;
+  onSelectBranch: () => void;
+}
+
+const smallActionBtnClass =
+  'cursor-pointer rounded-[6px] border border-[#90AF13] bg-surface px-2.5 py-1 text-[11px] font-medium text-main transition-colors hover:bg-[#90AF13] hover:text-white active:bg-[#7a9a10] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#90AF13]';
+
+const ExportTablePage: React.FC<ExportTablePageProps> = ({
+  prunedTree,
+  receivedLeafIds,
+  exportCheckedIds,
+  expandedBranchIds,
+  activeTableId,
+  activeTableLabel,
+  activeTable,
+  isLeftPanelCollapsed,
+  onToggleCollapse,
+  onBack,
+  onSelectAll,
+  onClearAll,
+  onToggleExpand,
+  onToggleCheck,
+  onSelectLeaf,
+  onSelectBranch,
+}) => {
+  const tableColumns = useMemo<DataTableColumn<ResultsCellValue[]>[]>(() => {
+    if (!activeTable) return [];
+    return activeTable.columns.map((header, colIdx) => ({
+      id: `col-${colIdx}-${header}`,
+      header,
+      align: 'center',
+      render: (row) => (colIdx < row.length ? String(row[colIdx]) : '-'),
+    }));
+  }, [activeTable]);
+
+  return (
+    <div className="flex min-h-0 flex-1 items-stretch gap-2 bg-surface px-2 pb-2 pt-3 sm:px-7 sm:pt-7">
+
+      <div className="relative flex shrink-0 items-center">
+        {!isLeftPanelCollapsed ? (
+          <section
+            aria-label="Selected Tables"
+            className="flex h-full w-[clamp(160px,30vw,320px)] flex-col rounded-[12px] border border-[#90AF13] bg-surface px-2.5 py-2.5"
+          >
+            <div className="mb-2 flex shrink-0 items-center justify-between gap-1.5">
+              <button
+                type="button"
+                onClick={onBack}
+                className={`${smallActionBtnClass} font-semibold`}
+              >
+                ← Back
+              </button>
+              <div className="flex items-center gap-1.5">
+                <button type="button" onClick={onSelectAll} className={smallActionBtnClass}>
+                  Select All
+                </button>
+                <button type="button" onClick={onClearAll} className={smallActionBtnClass}>
+                  Clear All
                 </button>
               </div>
-
-              {/* Body: Warning Triangle + Message */}
-              <div
-                style={{
-                  flex: 1,
-                  padding: '22px 20px 18px 20px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  boxSizing: 'border-box',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '12px',
-                  }}
-                >
-                  <img
-                    src="/vectors/msg_warning.svg"
-                    alt="Warning"
-                    width={28}
-                    height={28}
-                    style={{
-                      flexShrink: 0,
-                      display: 'block',
-                    }}
-                  />
-
-                  <div
-                    style={{
-                      fontSize: '12px',
-                      color: '#1f1f1f',
-                      lineHeight: '1.4',
-                      fontWeight: 400,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    Please select at least one table to continue.
-                  </div>
-                </div>
-
-                {/* Footer: Orange OK button */}
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setShowValidationPopup(false)}
-                    className="dialog-ok-btn"
-                    style={{
-                      width: '48px',
-                      height: '28px',
-                    }}
-                  >
-                    OK
-                  </button>
-                </div>
-              </div>
-
-              {/* Bottom-right corner resize grip dots */}
-              <svg
-                width="8"
-                height="8"
-                viewBox="0 0 8 8"
-                style={{
-                  position: 'absolute',
-                  bottom: '2px',
-                  right: '2px',
-                  pointerEvents: 'none',
-                }}
-              >
-                <rect x="6" y="0" width="2" height="2" fill="#a4a4a4" />
-                <rect x="3" y="3" width="2" height="2" fill="#a4a4a4" />
-                <rect x="6" y="3" width="2" height="2" fill="#a4a4a4" />
-                <rect x="0" y="6" width="2" height="2" fill="#a4a4a4" />
-                <rect x="3" y="6" width="2" height="2" fill="#a4a4a4" />
-                <rect x="6" y="6" width="2" height="2" fill="#a4a4a4" />
-              </svg>
             </div>
+
+            <div className="osdag-scrollbar min-h-0 flex-1 overflow-auto pr-1">
+              {prunedTree.length === 0 ? (
+                <div className="p-4 text-center text-[12px] text-muted">
+                  No tables selected
+                </div>
+              ) : (
+                <ResultsTree
+                  nodes={prunedTree}
+                  checkedIds={exportCheckedIds}
+                  expandedBranchIds={expandedBranchIds}
+                  allowedLeafIds={receivedLeafIds}
+                  activeTableId={activeTableId}
+                  showChevrons={true}
+                  rowClickMode="select-preview"
+                  onToggleExpand={onToggleExpand}
+                  onToggleCheck={onToggleCheck}
+                  onSelectLeaf={onSelectLeaf}
+                  onSelectBranch={onSelectBranch}
+                  ariaLabel="Tables available for export"
+                />
+              )}
+            </div>
+          </section>
+        ) : (
+          <div className="flex h-full w-[30px] items-center justify-center rounded-[12px] border border-[#90AF13] bg-surface">
+            <span className="select-none text-[11px] font-medium tracking-[3px] text-main [writing-mode:vertical-rl] [transform:rotate(180deg)]">
+              SELECT TABLES
+            </span>
           </div>
         )}
+
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-label={isLeftPanelCollapsed ? 'Expand Table Selection' : 'Collapse Table Selection'}
+          title={isLeftPanelCollapsed ? 'Expand Table Selection' : 'Collapse Table Selection'}
+          className={`flex h-14 w-5 shrink-0 cursor-pointer items-center justify-center border-0 bg-[#90AF13] text-[18px] font-bold text-white transition-colors hover:bg-[#7a9a10] active:bg-[#6a8a0e] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#90AF13] ${
+            isLeftPanelCollapsed ? 'rounded-r-[8px]' : 'rounded-r-[8px]'
+          }`}
+        >
+          {isLeftPanelCollapsed ? '›' : '‹'}
+        </button>
       </div>
+
+      <section
+        aria-label="Table Preview"
+        className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[12px] border border-[#90AF13] bg-surface"
+      >
+        {activeTableId === null ? (
+          <div className="flex flex-1 flex-col">
+            <div className="h-[34px] shrink-0 bg-[light-dark(#ccc,var(--bg-grouped))]" aria-hidden="true" />
+            <div className="flex flex-1 select-none items-center justify-center text-[13px] font-medium text-muted">
+              Select a table to preview values
+            </div>
+          </div>
+        ) : !activeTable ? (
+          <div className="flex flex-1 flex-col">
+            <div className="flex h-[34px] shrink-0 items-center bg-[#90AF13] px-3 text-[12px] font-semibold text-white">
+              {activeTableLabel ?? 'Table Preview'}
+            </div>
+            <DialogEmptyState
+              variant="inline"
+              title="Table data unavailable"
+            >
+              No data is available for &ldquo;{activeTableLabel ?? activeTableId}&rdquo;.
+            </DialogEmptyState>
+          </div>
+        ) : (
+          <DataTable
+            columns={tableColumns}
+            rows={activeTable.rows}
+            getRowKey={(_, idx) => `${activeTable.id}-row-${idx}`}
+            variant="accent"
+            density="compact"
+            stickyHeader={true}
+            ariaLabel={activeTable.label}
+            emptyMessage="No rows match the selected Girder / Load Case filter."
+            wrapperClassName="min-h-0 flex-1 rounded-none border-0"
+          />
+        )}
+      </section>
     </div>
+  );
+};
+
+type WizardStep = 'select' | 'export';
+
+interface ValidationAlertState {
+  title: string;
+  message: string;
+}
+
+const footerBtnClass =
+  'min-w-[110px] cursor-pointer rounded-[6px] border border-border bg-surface px-4 py-2 text-[12px] font-semibold text-main transition-colors hover:border-[#90AF13] hover:bg-[#90AF13] hover:text-white active:bg-[#7a9a10] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#90AF13]';
+
+export const GenerateResultsDialog: React.FC = () => {
+  const isOpen = useBridgeStore((s) => s.isGenerateResultsModalOpen);
+  const setOpen = useBridgeStore((s) => s.setGenerateResultsModalOpen);
+  const response = useOutputRequest(isOpen, outputDialogDataSource.getResults);
+  if (!isOpen) return null;
+  if (response.status !== 'ready') return (
+    <DialogShell title="Generate Results Table" onClose={() => setOpen(false)}>
+      <p role="status">{response.message}</p>
+    </DialogShell>
+  );
+  return <ResultsWizard snapshot={response.data} />;
+};
+
+function ResultsWizard({ snapshot }: { snapshot: ResultsSnapshot }) {
+  const setOpen = useBridgeStore(s => s.setGenerateResultsModalOpen);
+  const designMembers = useBridgeStore((s) => s.designMembers);
+  const designLoadCases = useMemo(() => availableLoadCases(snapshot.tables), [snapshot]);
+
+  const treeNodes = snapshot.tree;
+  const allLeafIds = useMemo(() => getAllLeafIds(treeNodes), [treeNodes]);
+  const allBranchIds = useMemo(() => getAllBranchIds(treeNodes), [treeNodes]);
+
+  const [step, setStep] = useState<WizardStep>('select');
+  const [selectedMember, setSelectedMember] = useState<string>(ALL_GIRDERS_OPTION);
+  const [selectedLoadCase, setSelectedLoadCase] = useState<string>(ALL_LOAD_CASES_OPTION);
+
+  // Table selection tracks leaves so parent checkboxes can show partial selection.
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(() => new Set());
+  const [expandedBranchIds, setExpandedBranchIds] = useState<Set<string>>(
+    () => new Set(allBranchIds),
+  );
+
+  // The export page has its own checkmarks within the selection sent for preview.
+  const [receivedTableIds, setReceivedTableIds] = useState<string[]>([]);
+  const [exportCheckedIds, setExportCheckedIds] = useState<Set<string>>(() => new Set());
+  const [exportExpandedIds, setExportExpandedIds] = useState<Set<string>>(
+    () => new Set(allBranchIds),
+  );
+  const [activeTableId, setActiveTableId] = useState<string | null>(null);
+  const [isLeftPanelCollapsed, setIsLeftPanelCollapsed] = useState<boolean>(false);
+
+  const [validationAlert, setValidationAlert] = useState<ValidationAlertState | null>(null);
+
+  const receivedLeafIdSet = useMemo(() => new Set(receivedTableIds), [receivedTableIds]);
+
+  const prunedExportTree = useMemo(
+    () => filterTreeByLeafIds(treeNodes, receivedLeafIdSet),
+    [treeNodes, receivedLeafIdSet],
+  );
+
+  const [filteredExportTables, setFilteredExportTables] = useState(new Map<string, ResultsTableContent>());
+
+  const activeTableNode = useMemo(
+    () => (activeTableId ? findNodeById(prunedExportTree, activeTableId) : null),
+    [prunedExportTree, activeTableId],
+  );
+
+  const activeTable = activeTableId ? filteredExportTables.get(activeTableId) ?? null : null;
+
+  // Dismiss validation alert on Escape before DialogShell handles Escape.
+  useEffect(() => {
+    if (!validationAlert) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setValidationAlert(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [validationAlert]);
+
+  const toggleExpandInSet = (
+    setter: React.Dispatch<React.SetStateAction<Set<string>>>,
+    nodeId: string,
+  ) => {
+    setter((prev) => {
+      const next = new Set(prev);
+      if (next.has(nodeId)) next.delete(nodeId);
+      else next.add(nodeId);
+      return next;
+    });
+  };
+
+  const toggleTableSelection = (node: ResultsTableCategoryNode) => {
+    setCheckedIds((prev) => toggleNodeCheckState(node, prev));
+  };
+
+  const toggleExportSelection = (node: ResultsTableCategoryNode) => {
+    setExportCheckedIds((prev) => toggleNodeCheckState(node, prev, receivedLeafIdSet));
+  };
+
+  function getSelectedTables() {
+    return allLeafIds.filter(id => checkedIds.has(id));
+  }
+
+  function loadData(ids: string[], tables: Map<string, ResultsTableContent>) {
+    setReceivedTableIds(ids);
+    setFilteredExportTables(tables);
+    setExportCheckedIds(new Set());
+    setExportExpandedIds(new Set(allBranchIds));
+    setActiveTableId(null);
+    setStep('export');
+  }
+
+  function handleBack() {
+    setStep('select');
+  }
+
+  const previewRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => previewRequest.current?.abort(), []);
+
+  const handleShowSelections = async () => {
+    if (checkedIds.size === 0) {
+      setValidationAlert({
+        title: 'No Table Selected',
+        message: 'Please select at least one table to continue.',
+      });
+      return;
+    }
+
+    const selected = getSelectedTables();
+    previewRequest.current?.abort();
+    const controller = new AbortController();
+    previewRequest.current = controller;
+    try {
+      const defaults = await outputDialogDataSource.getResults(controller.signal);
+      if (controller.signal.aborted) return;
+      if (defaults.status !== 'ready') {
+        setValidationAlert({ title: 'Results Unavailable', message: defaults.message });
+        return;
+      }
+      const tables = new Map<string, ResultsTableContent>();
+      for (const id of selected) {
+        const raw = defaults.data.tables[id];
+        if (raw) tables.set(id, filterResultsTable(raw, selectedMember, selectedLoadCase));
+      }
+      loadData(selected.filter(id => tables.has(id)), tables);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setValidationAlert({ title: 'Results Unavailable', message: error instanceof Error ? error.message : 'Unable to load the selected results.' });
+      }
+    }
+  };
+
+  const exportExcel = async () => {
+    const selectedIds = receivedTableIds.filter((id) => exportCheckedIds.has(id));
+    if (selectedIds.length === 0) {
+      setValidationAlert({
+        title: 'No Table Selected',
+        message: 'Please select at least one table to export.',
+      });
+      return;
+    }
+
+    const tablesToExport = selectedIds.flatMap(id => {
+      const table = filteredExportTables.get(id);
+      return table?.columns.length && table.rows.length ? [table] : [];
+    });
+    if (!tablesToExport.length) {
+      setValidationAlert({ title: 'No Data to Export', message: 'The checked tables contain no rows for the selected filters.' });
+      return;
+    }
+
+    try {
+      await exportResultsToXlsx(tablesToExport, 'results.xlsx');
+    } catch (error) {
+      console.error('Excel export failed', error);
+      setValidationAlert({
+        title: 'Export Failed',
+        message: 'Unable to generate Excel workbook. Please try again.',
+      });
+    }
+  };
+
+  const footerContent = (
+    <>
+      <button type="button" onClick={() => setOpen(false)} className={footerBtnClass}>
+        Cancel
+      </button>
+      {step === 'select' ? (
+        <button type="button" onClick={handleShowSelections} className={footerBtnClass}>
+          Show Selections
+        </button>
+      ) : (
+        <button type="button" onClick={exportExcel} className={footerBtnClass}>
+          Export
+        </button>
+      )}
+    </>
+  );
+
+  return (
+    <DialogShell
+      title={step === 'select' ? 'Generate Results Table' : 'Export Results'}
+      onClose={() => setOpen(false)}
+      width="1080px"
+      height="720px"
+      minWidth="780px"
+      minHeight="480px"
+      zIndex={1100}
+      scrollable={false}
+      resizable={true}
+      rounded={false}
+      closeOnEscape={validationAlert === null}
+      contentClassName="flex flex-col p-0"
+      footerClassName="border-t-0 bg-surface px-[18px] pb-3.5 pt-2"
+      footer={footerContent}
+    >
+      {step === 'select' ? (
+        <GenerateResultsPage
+          treeNodes={treeNodes}
+          checkedIds={checkedIds}
+          expandedBranchIds={expandedBranchIds}
+          members={designMembers}
+          loadCases={designLoadCases}
+          selectedMember={selectedMember}
+          selectedLoadCase={selectedLoadCase}
+          onSelectMember={setSelectedMember}
+          onSelectLoadCase={setSelectedLoadCase}
+          onToggleExpand={(id) => toggleExpandInSet(setExpandedBranchIds, id)}
+          onToggleCheck={toggleTableSelection}
+          onSelectAll={() => setCheckedIds(new Set(allLeafIds))}
+          onClearAll={() => setCheckedIds(new Set())}
+        />
+      ) : (
+        <ExportTablePage
+          prunedTree={prunedExportTree}
+          receivedLeafIds={receivedLeafIdSet}
+          exportCheckedIds={exportCheckedIds}
+          expandedBranchIds={exportExpandedIds}
+          activeTableId={activeTableId}
+          activeTableLabel={activeTableNode?.label ?? null}
+          activeTable={activeTable}
+          isLeftPanelCollapsed={isLeftPanelCollapsed}
+          onToggleCollapse={() => setIsLeftPanelCollapsed((prev) => !prev)}
+          onBack={handleBack}
+          onSelectAll={() => setExportCheckedIds(new Set(receivedTableIds))}
+          onClearAll={() => setExportCheckedIds(new Set())}
+          onToggleExpand={(id) => toggleExpandInSet(setExportExpandedIds, id)}
+          onToggleCheck={toggleExportSelection}
+          onSelectLeaf={(node) => setActiveTableId(node.id)}
+          onSelectBranch={() => setActiveTableId(null)}
+        />
+      )}
+
+      {validationAlert ? (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="results-validation-title"
+          aria-describedby="results-validation-message"
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute inset-0 z-50 flex items-center justify-center bg-black/35"
+        >
+          <div className="flex min-w-[320px] max-w-[420px] flex-col overflow-hidden border border-[#90AF13] bg-surface shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
+            <CustomTitleBar
+              title={validationAlert.title}
+              titleId="results-validation-title"
+              onClose={() => setValidationAlert(null)}
+            />
+            <div className="flex flex-col gap-4 px-5 pb-4 pt-5">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/vectors/msg_warning.svg"
+                  alt="Warning"
+                  width={28}
+                  height={28}
+                  className="block shrink-0"
+                />
+                <p
+                  id="results-validation-message"
+                  className="m-0 text-[12px] leading-snug text-main"
+                >
+                  {validationAlert.message}
+                </p>
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setValidationAlert(null)}
+                  className="dialog-ok-btn h-7 min-w-[56px] px-3"
+                >
+                  OK
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </DialogShell>
   );
 };

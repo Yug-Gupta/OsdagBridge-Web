@@ -1,20 +1,11 @@
 /**
  * mockOutputData.ts
  *
- * Temporary frontend-only typed mock data provider for OsdagBridge Web Output Dock
- * and summary dialogs.
- *
- * Provides:
- *   - Typed member IDs and IRC load cases (including test entries with "at global position"
- *     to confirm filtering logic matches desktop).
- *   - DCR utilization percentage bars matching desktop design checks.
- *   - Complete schema-driven data for:
- *       1. Girder Analysis and Design Summary (SteelDesignModal)
- *       2. Transverse Design Summary (TransverseDesignModal)
- *       3. Deck Design Summary (DeckDesignModal)
- *
- * Isolated in this module so switching to real /design in the future requires minimal changes.
+ * Sample design results for the web Output Dock. Valid steel selections reuse one summary.
+ * Desktop reference: ui/docks/output_dock.py (OutputDock.refresh_loadcase_dropdowns) for load case choices.
  */
+
+import type { DeckReinforcementRow } from '../types/outputDialogs';
 
 export interface DesignCheckItem {
   id: string;
@@ -77,13 +68,13 @@ export const mockRawLoadCases: string[] = [
   'Wearing Course Load',
   'Live Load (Class 70R Wheeled)',
   'Live Load (Class A Train)',
-  // Sample entries that must be filtered out per desktop specification:
+  // Position-specific results are excluded from the load case selectors.
   'Class 70R Wheeled at global position 12.5m',
   'Class A Train at global position 24.0m',
 ];
 
 export const mockDcrValues: Record<string, number> = {
-  // Dot-notation keys from desktop common.py
+  // Dotted result keys accompany the aliases used by the dock widgets.
   'util.flexure': 73.7,
   'util.shear': 68.0,
   'util.interaction': 81.2,
@@ -286,7 +277,10 @@ export const mockSteelDesignData = {
     },
   },
   analysisPlotData: {
-    points: [
+    // Both secondary axes are unloaded in this sample.
+    minor: [0, 30].map(x => ({ x, bmd: 0, sfd: 0, deflection: 0 })),
+    axial: [0, 30].map(x => ({ x, bmd: 0, sfd: 0, deflection: 0 })),
+    major: [
       { x: 0,     bmd: 0,      sfd:  39.97, deflection:  0    },
       { x: 3.75,  bmd: 149.9,  sfd:  29.98, deflection: -1.41 },
       { x: 7.5,   bmd: 224.8,  sfd:  19.99, deflection: -2.82 },
@@ -541,57 +535,40 @@ Overhang Crack Width Check  [IRC 112:2020 Cl.12.3.4]
 
 export const mockDeckDesignData = {
   properties: {
+    reinforcementYield: 500,
     deck_grade: 'M40',
     deck_thickness: 250,
     deck_overhang: 1090,
   },
+  // One row per face and zone, in the desktop reinforcement schedule order.
   reinforcement: [
-    {
-      position: 'Top Layer',
-      yieldStrength: 500,
-      diameter: 12,
-      spacing: 230,
-      clearCover: 50,
-      area: 492,
-    },
-    {
-      position: 'Bottom Layer',
-      yieldStrength: 500,
-      diameter: 12,
-      spacing: 175,
-      clearCover: 50,
-      area: 646,
-    },
-    {
-      position: 'Overhang',
-      yieldStrength: 500,
-      diameter: 12,
-      spacing: 75,
-      clearCover: 50,
-      area: 1508,
-    },
-  ] as RebarRow[],
+    { id: 'bottom', direction: 'Transverse', zone: 'Full slab', face: 'Bottom', diameter: 12, spacing: 175, area: 646, requiredArea: 611, clearCover: 50, effectiveDepth: 194, yieldStrength: 500 },
+    { id: 'top', direction: 'Transverse', zone: 'Interior', face: 'Top', diameter: 12, spacing: 230, area: 492, requiredArea: 488, clearCover: 50, effectiveDepth: 194, yieldStrength: 500 },
+    { id: 'overhang', direction: 'Transverse', zone: 'Overhang', face: 'Top', diameter: 12, spacing: 75, area: 1508, requiredArea: 1415, clearCover: 50, effectiveDepth: 194, yieldStrength: 500 },
+    { id: 'longitudinalBottom', direction: 'Longitudinal', zone: 'Full slab', face: 'Bottom', diameter: 12, spacing: 300, area: 377, requiredArea: 303, clearCover: 50, effectiveDepth: 182, yieldStrength: 500 },
+    { id: 'longitudinal', direction: 'Longitudinal', zone: 'Full slab', face: 'Top', diameter: 12, spacing: 300, area: 377, requiredArea: 303, clearCover: 50, effectiveDepth: 182, yieldStrength: 500 },
+  ] satisfies DeckReinforcementRow[],
   utilizations: [
-    { label: 'ULS - Bottom (Sagging)', percent: 90 },
-    { label: 'ULS - Top (Hogging)', percent: 88 },
-    { label: 'ULS - One-Way Shear (Interior)', percent: 82 },
-    { label: 'ULS - Punching Shear (Interior)', percent: 34 },
-    { label: 'ULS - Overhang (Flexure)', percent: 90 },
-    { label: 'ULS - One-Way Shear (Overhang)', percent: 75 },
-    { label: 'ULS - Punching Shear (Overhang)', percent: 27 },
-    { label: 'SLS - Bottom Concrete Stress', percent: 13 },
-    { label: 'SLS - Bottom Steel Stress', percent: 94 },
-    { label: 'SLS - Top Concrete Stress', percent: 10 },
-    { label: 'SLS - Top Steel Stress', percent: 92 },
-    { label: 'SLS - Bottom Crack Width', percent: 68 },
-    { label: 'SLS - Top Crack Width', percent: 73 },
-    { label: 'SLS - Overhang Concrete Stress', percent: 29 },
-    { label: 'SLS - Overhang Steel Stress', percent: 88 },
-    { label: 'SLS - Overhang Crack Width', percent: 53 },
-    { label: 'Composite - Transverse Shear (Cl.606.10)', percent: 12 },
-    { label: 'Composite - Crack Control, As,min (Cl.604.4)', percent: 99 },
-    { label: 'Composite - Concrete Stress SLS (Cl.604.3.1)', percent: 17 },
-    { label: 'Composite - Rebar Stress SLS (Cl.604.3.1)', percent: 5 },
+    { key: 'ur_bot_uls', percent: 90 },
+    { key: 'ur_top_uls', percent: 88 },
+    { key: 'ur_bot_shear', percent: 82 },
+    { key: 'ur_bot_punch', percent: 34 },
+    { key: 'ur_oh_uls', percent: 90 },
+    { key: 'ur_oh_shear', percent: 75 },
+    { key: 'ur_oh_punch', percent: 27 },
+    { key: 'ur_bot_sls_c', percent: 13 },
+    { key: 'ur_bot_sls_s', percent: 94 },
+    { key: 'ur_top_sls_c', percent: 10 },
+    { key: 'ur_top_sls_s', percent: 92 },
+    { key: 'ur_bot_crack', percent: 68 },
+    { key: 'ur_top_crack', percent: 73 },
+    { key: 'ur_oh_sls_c', percent: 29 },
+    { key: 'ur_oh_sls_s', percent: 88 },
+    { key: 'ur_oh_crack', percent: 53 },
+    { key: 'ur_composite_trans_shear', percent: 12 },
+    { key: 'ur_composite_crack', percent: 99 },
+    { key: 'ur_composite_conc_stress', percent: 17 },
+    { key: 'ur_composite_rebar_stress', percent: 5 },
   ],
   designCheckText: mockDeckDesignCheckText,
 };
@@ -1160,10 +1137,66 @@ export const mockResultsTreeData: ResultsTreeNode[] = [
   },
 ];
 
-/**
- * Convenience helper returning the initial mock design response payload
- * formatted to match the real /design contract.
- */
+export function hasMockSteelDesign(member: string, loadCase: string): boolean {
+  if (!member || !loadCase) return false;
+  const validMember = mockMemberIds.includes(member);
+  const validLoadCase =
+    loadCase === 'Design Envelope' ||
+    loadCase === 'Envelope' ||
+    (mockRawLoadCases.includes(loadCase) &&
+      !loadCase.toLowerCase().includes('at global position'));
+  return validMember && validLoadCase;
+}
+
+/** Both tabs reuse fixture results for each selection. Disabled chords are represented by null sections. */
+export function getMockTransverseDesign(girderPair: string, loadCase: string) {
+  if (!girderPair || !loadCase) return null;
+  const mapTab = (
+    tab:
+      | typeof mockTransverseDesignData.crossbracing
+      | typeof mockTransverseDesignData.endDiaphragm,
+  ) => ({
+    memberLabel: tab.schematicLabel,
+    bracingType: String(tab.inputs.bracing_type ?? ''),
+    topChordEnabled: Boolean(tab.inputs.top_chord_enabled),
+    bottomChordEnabled: Boolean(tab.inputs.bottom_chord_enabled),
+    inputs: tab.inputs,
+    sections: {
+      bracing: {
+        sectionType: String(tab.inputs.bracing_section_type ?? ''),
+        designation: String(tab.inputs.bracing_section_designation ?? ''),
+        dimensions: tab.sectionProps.dimensions,
+        properties: { ...tab.sectionProps.geo, ...tab.sectionProps.props, ...tab.sectionProps.moduli },
+      },
+      topChord: tab.inputs.top_chord_enabled
+        ? {
+            sectionType: String(tab.inputs.top_chord_section_type ?? ''),
+            designation: String(tab.inputs.top_chord_section_designation ?? ''),
+            dimensions: tab.sectionProps.dimensions,
+        properties: { ...tab.sectionProps.geo, ...tab.sectionProps.props, ...tab.sectionProps.moduli },
+          }
+        : null,
+      bottomChord: tab.inputs.bottom_chord_enabled
+        ? {
+            sectionType: String(tab.inputs.bottom_chord_section_type ?? ''),
+            designation: String(tab.inputs.bottom_chord_section_designation ?? ''),
+            dimensions: tab.sectionProps.dimensions,
+        properties: { ...tab.sectionProps.geo, ...tab.sectionProps.props, ...tab.sectionProps.moduli },
+          }
+        : null,
+    },
+    results: tab.results.map((r) => ({ ...r, status: r.status as 'PASS' | 'FAIL' })),
+  });
+
+  return {
+    girderPair,
+    loadCombination: loadCase,
+    crossbracing: mapTab(mockTransverseDesignData.crossbracing),
+    endDiaphragm: mapTab(mockTransverseDesignData.endDiaphragm),
+  };
+}
+
+/** Seed the dock with the field names consumed by the store. */
 export function getInitialMockDesignResults() {
   return {
     member_ids: mockMemberIds,

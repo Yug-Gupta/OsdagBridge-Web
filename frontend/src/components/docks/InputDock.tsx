@@ -163,7 +163,7 @@ export const InputDock: React.FC = () => {
             className="w-full md:w-[340px] md:min-w-[340px] max-h-[42vh] md:max-h-none bg-surface border-r border-border h-full flex flex-col overflow-hidden"
           >
             <div className="p-[10px_15px] flex flex-col h-full w-full min-w-0 md:min-w-[310px] box-border">
-              {/* ── 1. Top Bar ──────────────────────────────── */}
+              {/* Top Bar */}
               <div className="flex items-center gap-2 mb-[15px] flex-nowrap min-w-0">
                 <button
                   type="button"
@@ -202,7 +202,7 @@ export const InputDock: React.FC = () => {
                 </button>
               </div>
 
-              {/* ── 2. Scroll Area ────────────────────────── */}
+              {/* Scroll Area */}
               <DockScrollArea
                 ariaLabel="Bridge input parameters form"
                 onClick={handleScrollAreaClick}
@@ -279,7 +279,7 @@ export const InputDock: React.FC = () => {
                 </div>
               </DockScrollArea>
 
-              {/* ── 3. Bottom Action Buttons ──────────────── */}
+              {/* Bottom Action Buttons */}
               <div className="flex gap-2.5 mt-[15px] shrink-0">
                 <button
                   type="button"
@@ -306,7 +306,7 @@ export const InputDock: React.FC = () => {
             </div>
           </aside>
 
-          {/* ── 4. Toggle Strip ───────────────────────── */}
+          {/* Toggle Strip */}
           <div
             className="w-1.5 min-w-[6px] bg-accent h-full flex items-center justify-center relative cursor-pointer select-none shrink-0"
             onClick={toggleDock}

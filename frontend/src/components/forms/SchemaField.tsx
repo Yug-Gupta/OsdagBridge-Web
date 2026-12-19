@@ -1,6 +1,8 @@
 /**
  * SchemaField.tsx
- * Input field renderer styled with Tailwind CSS utility classes.
+ *
+ * Render a schema field and commit validated edits to the bridge inputs.
+ * Desktop reference: ui/docks/input_dock.py (InputDock).
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
