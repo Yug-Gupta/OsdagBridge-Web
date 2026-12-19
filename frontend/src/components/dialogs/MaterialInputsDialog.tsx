@@ -36,8 +36,8 @@ export function MaterialInputsDialog() {
     return () => { active = false; };
   }, [selection.member, selection.grade, constants, fetchCatalogue, attempt]);
 
-  return <DialogFrame title="Material Information" className="w-[min(582px,94vw)] min-w-[min(320px,94vw)] max-w-[94vw] min-h-[min(160px,90dvh)] resize" onClose={close}>
-    <div className="grid min-h-0 grow content-start gap-2.5 overflow-auto px-5 pt-4">
+  return <DialogFrame title="Material Information" className="w-[94vw] max-w-[582px]" onClose={close}>
+    <div className="grid min-h-0 gap-2.5 overflow-auto px-5 pt-4">
       {error && <div role="alert" className="my-1.5 text-[#b42318] [[data-theme=dark]_&]:text-danger">Could not load material properties. {error}
         <button type="button" className={`${dialogButtonClass} ml-3`} onClick={() => setAttempt(value => value + 1)}>Retry</button>
       </div>}
