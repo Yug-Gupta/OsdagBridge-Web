@@ -9,7 +9,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ResultsCellValue, ResultsTableCategoryNode, ResultsTableContent } from '../../mock/resultsTablesData';
 import { type ResultsSnapshot, outputDialogDataSource, useOutputRequest } from '../../services/outputDialogs';
 import { useBridgeStore } from '../../store/useBridgeStore';
-import { CustomTitleBar } from './CustomTitleBar';
+import { DraggableDialogTitleBar } from './DialogFrame';
 import { DialogShell } from './DialogShell';
 import { DataTable, type DataTableColumn, DialogEmptyState, dialogSelectClass } from './OutputDialogControls';
 import {
@@ -763,7 +763,7 @@ function ResultsWizard({ snapshot }: { snapshot: ResultsSnapshot }) {
           className="absolute inset-0 z-50 flex items-center justify-center bg-black/35"
         >
           <div className="flex min-w-[320px] max-w-[420px] flex-col overflow-hidden border border-[var(--osdag-brand-green)] bg-surface shadow-[0_8px_30px_rgba(0,0,0,0.35)]">
-            <CustomTitleBar
+            <DraggableDialogTitleBar
               title={validationAlert.title}
               titleId="results-validation-title"
               onClose={() => setValidationAlert(null)}

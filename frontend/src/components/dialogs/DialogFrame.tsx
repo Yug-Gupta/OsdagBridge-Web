@@ -2,28 +2,22 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { CustomTitleBar } from './CustomTitleBar';
 
-function positionDialog(node: HTMLDialogElement, left: number, top: number) {
-  const x = Math.max(0, left), y = Math.max(0, top);
+function positionDialog(node: HTMLElement, left: number, top: number) {
+  const { width, height } = node.getBoundingClientRect();
+  const x = Math.max(0, Math.min(left, window.innerWidth - width));
+  const y = Math.max(0, Math.min(top, window.innerHeight - height));
   Object.assign(node.style, {
     position: 'fixed', inset: 'auto', margin: '0',
     left: `${x}px`, top: `${y}px`,
-    // Clamp against the dialog's current size, even before resize handlers run.
-    transform: `translate(min(0px, calc(100vw - ${x}px - 100%)), min(0px, calc(100dvh - ${y}px - 100%)))`,
   });
 }
 
-export function DialogFrame({ title, children, onClose, className = '' }: {
-  title: string; children: React.ReactNode; onClose: () => void; className?: string;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
+/** Mount directly inside the panel that moves with this title bar. */
+export function DraggableDialogTitleBar(props: React.ComponentProps<typeof CustomTitleBar>) {
+  const header = useRef<HTMLElement>(null);
   const drag = useRef<{ pointerId: number; offsetX: number; offsetY: number } | null>(null);
-  const id = useId();
   useEffect(() => {
-    // Mount opens a fresh session; unmount returns focus to the triggering control.
-    const opener = document.activeElement as HTMLElement | null;
-    const node = dialog.current!;
-    node.showModal();
-    node.querySelector<HTMLElement>('[data-dialog-autofocus]')?.focus();
+    const node = header.current!.parentElement!;
     // Tabs can change the dialog height after it has been moved.
     const keepVisible = () => {
       if (!node.style.left) return;
@@ -36,12 +30,48 @@ export function DialogFrame({ title, children, onClose, className = '' }: {
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', keepVisible);
+    };
+  }, []);
+
+  return (
+    <header ref={header} className="shrink-0 cursor-move touch-none"
+      onPointerDown={event => {
+        if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest('button')) return;
+        const rect = event.currentTarget.parentElement!.getBoundingClientRect();
+        drag.current = { pointerId: event.pointerId, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        event.preventDefault();
+        positionDialog(event.currentTarget.parentElement!, rect.left, rect.top);
+      }}
+      onPointerMove={event => {
+        const current = drag.current;
+        if (current?.pointerId !== event.pointerId) return;
+        positionDialog(event.currentTarget.parentElement!, event.clientX - current.offsetX, event.clientY - current.offsetY);
+      }}
+      onLostPointerCapture={() => { drag.current = null; }}>
+      <CustomTitleBar {...props} />
+    </header>
+  );
+}
+
+export function DialogFrame({ title, children, onClose, className = '' }: {
+  title: string; children: React.ReactNode; onClose: () => void; className?: string;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => {
+    // Mount opens a fresh session; unmount returns focus to the triggering control.
+    const opener = document.activeElement as HTMLElement | null;
+    const node = dialog.current!;
+    node.showModal();
+    node.querySelector<HTMLElement>('[data-dialog-autofocus]')?.focus();
+    return () => {
       node.close();
       opener?.focus();
     };
   }, []);
   return <dialog ref={dialog} aria-labelledby={id}
-    className={`m-auto max-h-[90dvh] w-[94vw] overflow-hidden rounded-none border border-accent bg-surface p-0 text-xs leading-[1.35] text-main open:flex open:flex-col backdrop:bg-transparent [&_button:focus-visible]:-outline-offset-2 ${className}`}
+    className={`m-auto max-h-[90dvh] overflow-hidden rounded-none border border-accent bg-surface p-0 text-xs leading-[1.35] text-main open:flex open:flex-col backdrop:bg-transparent [&_button:focus-visible]:-outline-offset-2 ${className}`}
     onCancel={event => {
       event.preventDefault();
       onClose();
@@ -61,23 +91,7 @@ export function DialogFrame({ title, children, onClose, className = '' }: {
         first?.focus();
       }
     }}>
-    <header className="shrink-0 cursor-move touch-none"
-      onPointerDown={event => {
-        if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest('button')) return;
-        const rect = dialog.current!.getBoundingClientRect();
-        drag.current = { pointerId: event.pointerId, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top };
-        event.currentTarget.setPointerCapture(event.pointerId);
-        event.preventDefault();
-        positionDialog(dialog.current!, rect.left, rect.top);
-      }}
-      onPointerMove={event => {
-        const current = drag.current;
-        if (current?.pointerId !== event.pointerId) return;
-        positionDialog(dialog.current!, event.clientX - current.offsetX, event.clientY - current.offsetY);
-      }}
-      onLostPointerCapture={() => { drag.current = null; }}>
-      <CustomTitleBar title={title} titleId={id} onClose={onClose} />
-    </header>
+    <DraggableDialogTitleBar title={title} titleId={id} onClose={onClose} />
     {children}
   </dialog>;
 }
