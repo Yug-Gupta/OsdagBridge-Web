@@ -6,8 +6,10 @@
  */
 
 import React from 'react';
+import { drawingColors } from '../../types/outputDialogs';
 import type { DeckDesignSummaryData, DeckReinforcementRow } from '../../types/outputDialogs';
 
+const MARKER_COLOR = '#99a850';
 const DECK_DRAWING_LABEL = 'Girder CL';
 const DECK_DRAWING_UNAVAILABLE = 'Deck thickness unavailable';
 
@@ -205,7 +207,7 @@ export const DeckReinforcementDrawing: React.FC<
             markerHeight="5"
             orient="auto-start-reverse"
           >
-            <path d="M 0 0 L 8 4 L 0 8 Z" fill="#709900" />
+            <path d="M 0 0 L 8 4 L 0 8 Z" fill={drawingColors.dimension} />
           </marker>
         </defs>
 
@@ -251,8 +253,8 @@ export const DeckReinforcementDrawing: React.FC<
 
         {markerXs.map((x, index) => (
           <g key={`marker-${index}`}>
-            <circle cx={x} cy={topY} r="2.4" fill="#99a850" />
-            <circle cx={x} cy={bottomY} r="2.4" fill="#99a850" />
+            <circle cx={x} cy={topY} r="2.4" fill={MARKER_COLOR} />
+            <circle cx={x} cy={bottomY} r="2.4" fill={MARKER_COLOR} />
           </g>
         ))}
 
@@ -308,7 +310,7 @@ export const DeckReinforcementDrawing: React.FC<
           y1={slabTop}
           x2={coverArrowX}
           y2={topY}
-          stroke="#709900"
+          stroke={drawingColors.dimension}
           strokeWidth="1"
           markerStart="url(#deck-dimension-arrow)"
           markerEnd="url(#deck-dimension-arrow)"
@@ -318,7 +320,7 @@ export const DeckReinforcementDrawing: React.FC<
           y={(slabTop + topY) / 2 + 2}
           textAnchor="end"
           fontSize="7"
-          fill="#709900"
+          fill={drawingColors.dimension}
         >
           {topRow ? `${formatDeckNumber(topCover)} mm` : '—'}
         </text>
@@ -328,7 +330,7 @@ export const DeckReinforcementDrawing: React.FC<
           y1={bottomY}
           x2={coverArrowX}
           y2={slabBottom}
-          stroke="#709900"
+          stroke={drawingColors.dimension}
           strokeWidth="1"
           markerStart="url(#deck-dimension-arrow)"
           markerEnd="url(#deck-dimension-arrow)"
@@ -338,7 +340,7 @@ export const DeckReinforcementDrawing: React.FC<
           y={(bottomY + slabBottom) / 2 + 2}
           textAnchor="end"
           fontSize="7"
-          fill="#709900"
+          fill={drawingColors.dimension}
         >
           {bottomRow ? `${formatDeckNumber(bottomCover)} mm` : '—'}
         </text>
@@ -348,7 +350,7 @@ export const DeckReinforcementDrawing: React.FC<
           y1={slabTop}
           x2={depthX1}
           y2={slabTop}
-          stroke="#709900"
+          stroke={drawingColors.dimension}
           strokeWidth="1"
         />
         <line
@@ -356,7 +358,7 @@ export const DeckReinforcementDrawing: React.FC<
           y1={bottomY}
           x2={depthX1}
           y2={bottomY}
-          stroke="#709900"
+          stroke={drawingColors.dimension}
           strokeWidth="1"
         />
         <line
@@ -364,7 +366,7 @@ export const DeckReinforcementDrawing: React.FC<
           y1={slabTop}
           x2={depthX1}
           y2={bottomY}
-          stroke="#709900"
+          stroke={drawingColors.dimension}
           strokeWidth="1"
           markerStart="url(#deck-dimension-arrow)"
           markerEnd="url(#deck-dimension-arrow)"
@@ -374,7 +376,7 @@ export const DeckReinforcementDrawing: React.FC<
           y={slabTop - 8}
           textAnchor="middle"
           fontSize="7"
-          fill="#709900"
+          fill={drawingColors.dimension}
         >
           {formatDeckNumber(summary.drawing.bottomEffectiveDepth)} mm
         </text>
@@ -384,7 +386,7 @@ export const DeckReinforcementDrawing: React.FC<
           y1={topY}
           x2={depthX2}
           y2={topY}
-          stroke="#709900"
+          stroke={drawingColors.dimension}
           strokeWidth="1"
         />
         <line
@@ -392,7 +394,7 @@ export const DeckReinforcementDrawing: React.FC<
           y1={slabBottom}
           x2={depthX2}
           y2={slabBottom}
-          stroke="#709900"
+          stroke={drawingColors.dimension}
           strokeWidth="1"
         />
         <line
@@ -400,7 +402,7 @@ export const DeckReinforcementDrawing: React.FC<
           y1={topY}
           x2={depthX2}
           y2={slabBottom}
-          stroke="#709900"
+          stroke={drawingColors.dimension}
           strokeWidth="1"
           markerStart="url(#deck-dimension-arrow)"
           markerEnd="url(#deck-dimension-arrow)"
@@ -410,7 +412,7 @@ export const DeckReinforcementDrawing: React.FC<
           y={slabBottom + 14}
           textAnchor="middle"
           fontSize="7"
-          fill="#709900"
+          fill={drawingColors.dimension}
         >
           {formatDeckNumber(summary.drawing.topEffectiveDepth)} mm
         </text>
@@ -422,7 +424,7 @@ export const DeckReinforcementDrawing: React.FC<
               y1={slabBottom}
               x2={slabLeft}
               y2={slabBottom + 62}
-              stroke="#709900"
+              stroke={drawingColors.dimension}
               strokeWidth="1"
             />
             <line
@@ -430,7 +432,7 @@ export const DeckReinforcementDrawing: React.FC<
               y1={slabBottom + 37}
               x2={supportX}
               y2={slabBottom + 62}
-              stroke="#709900"
+              stroke={drawingColors.dimension}
               strokeWidth="1"
             />
             <line
@@ -438,7 +440,7 @@ export const DeckReinforcementDrawing: React.FC<
               y1={slabBottom + 62}
               x2={supportX}
               y2={slabBottom + 62}
-              stroke="#709900"
+              stroke={drawingColors.dimension}
               strokeWidth="1"
               markerStart="url(#deck-dimension-arrow)"
               markerEnd="url(#deck-dimension-arrow)"
@@ -448,7 +450,7 @@ export const DeckReinforcementDrawing: React.FC<
               y={slabBottom + 56}
               textAnchor="middle"
               fontSize="7"
-              fill="#709900"
+              fill={drawingColors.dimension}
             >
               {formatDeckNumber(overhang)} mm
             </text>
@@ -471,7 +473,7 @@ export const DeckReinforcementDrawing: React.FC<
                 y1={callout.y}
                 x2={callout.x}
                 y2={outsideY}
-                stroke="#777777"
+                stroke={drawingColors.pointer}
                 strokeDasharray="3 2"
                 strokeWidth="1"
               />
@@ -479,7 +481,7 @@ export const DeckReinforcementDrawing: React.FC<
                 cx={callout.x}
                 cy={outsideY}
                 r="3"
-                fill="#777777"
+                fill={drawingColors.pointer}
               />
               <text
                 x={labelX}
@@ -490,7 +492,7 @@ export const DeckReinforcementDrawing: React.FC<
                 }
                 textAnchor="middle"
                 fontSize="8"
-                fill="#709900"
+                fill={drawingColors.dimension}
               >
                 {callout.details}
               </text>

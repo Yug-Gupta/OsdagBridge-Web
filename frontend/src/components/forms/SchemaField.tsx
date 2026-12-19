@@ -430,7 +430,7 @@ export const SchemaField: React.FC<{ field: UIFieldSchema }> = ({ field }) => {
     return <NoteField field={field} />;
   } else {
     return (
-      <p role="alert" className="mb-2 text-[#ff0000] text-[11px]">
+      <p role="alert" className="mb-2 text-[red] text-[11px]">
         Unsupported input type &quot;{field.ui_type}&quot; for {field.label}.
       </p>
     );

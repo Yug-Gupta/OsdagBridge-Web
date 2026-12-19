@@ -7,6 +7,7 @@
  */
 
 import React from 'react';
+import { OSDAG_BRAND_GREEN, drawingColors } from '../../types/outputDialogs';
 import type { TransverseTabSummary } from '../../types/outputDialogs';
 
 interface TransverseBracingDrawingProps {
@@ -55,7 +56,7 @@ const labelBox = (
         rx="4"
         fill="var(--bg-surface)"
         fillOpacity="0.94"
-        stroke="#709900"
+        stroke={drawingColors.dimension}
         strokeWidth="1"
       />
       <text
@@ -64,7 +65,7 @@ const labelBox = (
         textAnchor="middle"
         fontSize={fontSize}
         fontWeight="700"
-        fill="#709900"
+        fill={drawingColors.dimension}
       >
         {text}
       </text>
@@ -316,7 +317,7 @@ export const TransverseSectionPreview: React.FC<
         </g>
         {dimensions && family === 'angle' && (
           <g fill="var(--text-sub)" fontSize="9" textAnchor="middle">
-            <path d="M22 21h40m-40 -3v6m40 -6v6 M16 30v63m-3 -63h6m-6 63h6 M56 99h12" stroke="#90af13" fill="none"/>
+            <path d="M22 21h40m-40 -3v6m40 -6v6 M16 30v63m-3 -63h6m-6 63h6 M56 99h12" stroke={OSDAG_BRAND_GREEN} fill="none"/>
             <text x="48" y="16">B = {dimensions.W} mm</text>
             <text x="27" y="69">H = {dimensions.H}</text>
             <text x="65" y="111">t = {dimensions.t} mm</text>
@@ -328,7 +329,7 @@ export const TransverseSectionPreview: React.FC<
             y="63"
             textAnchor="middle"
             fontSize="7.5"
-            fill="#777777"
+            fill={drawingColors.pointer}
           >
             No section data available.
           </text>

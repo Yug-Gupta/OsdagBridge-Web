@@ -190,7 +190,7 @@ export const InputDock: React.FC = () => {
                   aria-pressed={isLocked}
                   aria-label={isLocked ? 'Unlock inputs' : 'Lock inputs'}
                   className={`shrink-0 w-[34px] h-[34px] p-1.5 rounded-[4px] flex items-center justify-center cursor-pointer transition-colors border ${
-                    isLocked ? 'bg-[#FFA500] border-[#fa7a02]' : 'bg-grouped border-border hover:border-accent'
+                    isLocked ? 'bg-[orange] border-[#fa7a02]' : 'bg-grouped border-border hover:border-accent'
                   }`}
                 >
                   <img

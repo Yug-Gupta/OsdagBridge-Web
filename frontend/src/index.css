@@ -24,6 +24,15 @@
   --accent-border: #90af13;
   --danger: #ff0000;
   --danger-bg: #ffebe9;
+  --osdag-green-dark: #64850c;
+  --design-check-pass: #1a7a4a;
+  --status-pass: #216832;
+  --status-warning: #775500;
+  --status-info: #245b91;
+  --report-legend: var(--osdag-green-dark);
+  --plot-bending-moment: #c63838;
+  --plot-shear-force: #3659bf;
+  --results-header-disabled: #ccc;
   --header-bg: #f4f4f4;
   --header-text: #000000;
   --header-border: #90af13;
@@ -63,6 +72,14 @@
   --accent-border: #6b7d20;
   --danger: #ff5555;
   --danger-bg: #3d1414;
+  --design-check-pass: #91df9c;
+  --status-pass: #9ae6a8;
+  --status-warning: #ffd482;
+  --status-info: #a4ceff;
+  --report-legend: #b5cf57;
+  --plot-bending-moment: #ff9696;
+  --plot-shear-force: #90afff;
+  --results-header-disabled: var(--bg-grouped);
   --header-bg: #282828;
   --header-text: #d0d0d0;
   --header-border: #6b7d20;
@@ -102,6 +119,14 @@
 
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
+  --color-design-check-pass: var(--design-check-pass);
+  --color-status-pass: var(--status-pass);
+  --color-status-warning: var(--status-warning);
+  --color-status-info: var(--status-info);
+  --color-report-legend: var(--report-legend);
+  --color-plot-bending-moment: var(--plot-bending-moment);
+  --color-plot-shear-force: var(--plot-shear-force);
+  --color-results-header-disabled: var(--results-header-disabled);
 
   --color-header: var(--header-bg);
   --color-header-text: var(--header-text);

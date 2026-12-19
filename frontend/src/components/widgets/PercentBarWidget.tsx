@@ -4,6 +4,8 @@
  */
 import React from 'react';
 
+const COLOR_RED = '#CC2222';
+
 interface PercentBarWidgetProps {
   label: string;
   value?: number | null;
@@ -27,9 +29,9 @@ export const PercentBarWidget: React.FC<PercentBarWidgetProps> = ({ label, value
         <div className="flex-1 h-1.5 bg-border-subtle rounded-[3px] relative overflow-visible">
           <div
             className={`h-full rounded-[3px] transition-[width] duration-200 ${
-              exceeded ? 'bg-[#CC2222]' : 'bg-accent'
+              exceeded ? '' : 'bg-accent'
             }`}
-            style={{ width: `${fillRatio * 100}%` }}
+            style={{ backgroundColor: exceeded ? COLOR_RED : undefined, width: `${fillRatio * 100}%` }}
           />
 
           <div

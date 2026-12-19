@@ -123,8 +123,8 @@ const componentLabels = {
 };
 
 const charts = [
-    { key: 'bmd', title: 'Bending Moment Diagram (kNm)', color: 'light-dark(#c63838, #ff9696)' },
-    { key: 'sfd', title: 'Shear Force Diagram (kN)', color: 'light-dark(#3659bf, #90afff)' },
+    { key: 'bmd', title: 'Bending Moment Diagram (kNm)', color: 'var(--plot-bending-moment)' },
+    { key: 'sfd', title: 'Shear Force Diagram (kN)', color: 'var(--plot-shear-force)' },
     { key: 'deflection', title: 'Deflection (mm)', color: 'var(--text-sub)' },
   ] as const;
 

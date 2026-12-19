@@ -177,7 +177,7 @@ const renderHighlightedDesignCheck = (text: string): React.ReactNode =>
   text.split(/(\bPASS\b|\bFAIL\b)/g).map((part, index) => {
     if (part === 'PASS') {
       return (
-        <span key={`${part}-${index}`} className="font-bold text-[light-dark(#1a7a4a,#91df9c)]">
+        <span key={`${part}-${index}`} className="font-bold text-design-check-pass">
           {part}
         </span>
       );
