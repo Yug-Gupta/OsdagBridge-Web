@@ -1,6 +1,8 @@
 /**
  * App.tsx
- * Root workbench layout styled with Tailwind CSS utility classes.
+ *
+ * Arrange the workbench docks and mount dialogs controlled by the bridge store.
+ * Desktop reference: ui/template_page.py (CustomWindow).
  */
 
 import React, { useEffect } from 'react';
@@ -20,6 +22,7 @@ import { SteelDesignSummaryDialog } from './components/dialogs/SteelDesignSummar
 import { TransverseMemberDesignDialog } from './components/dialogs/TransverseMemberDesignDialog';
 import { DeckDesignDialog } from './components/dialogs/DeckDesignDialog';
 import { GenerateResultsDialog } from './components/dialogs/GenerateResultsDialog';
+import { ReportOptionsDialog } from './components/dialogs/ReportOptionsDialog';
 
 export default function App() {
   const darkMode = useBridgeStore((s) => s.darkMode);
@@ -73,7 +76,7 @@ export default function App() {
         <OutputDock />
       </div>
 
-      {/* Modals */}
+      {/* Dialog visibility is owned by the bridge store. */}
       <ProjectLocationModal />
       <InputErrorDialog />
       {materialDialog && <MaterialInputsDialog key={`${materialDialog.member}:${materialDialog.grade}`} />}
@@ -81,6 +84,7 @@ export default function App() {
       <TransverseMemberDesignDialog />
       <DeckDesignDialog />
       <GenerateResultsDialog />
+      <ReportOptionsDialog />
     </div>
   );
 }

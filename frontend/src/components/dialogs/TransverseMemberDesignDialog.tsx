@@ -1,742 +1,818 @@
 /**
- * Transverse Member Design popup dialog for OsdagBridge Web.
- * Recreates osdagbridge.desktop.ui.dialogs.transverse_design.TransverseDesign
+ * TransverseMemberDesignDialog.tsx
+ *
+ * Show crossbracing and end diaphragm checks for the selected girder pair and load combination.
+ * Desktop reference: ui/dialogs/transverse_member_design.py (TransverseMemberDesign).
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { outputDialogDataSource, useOutputRequest } from '../../services/outputDialogs';
 import { useBridgeStore } from '../../store/useBridgeStore';
-import { mockTransverseDesignData } from '../../mock/mockOutputData';
+import type {
+  TransverseMemberCheckRow,
+  TransversePropertyKey,
+  TransversePropertyValue,
+  TransverseSectionDetail,
+  TransverseTabId,
+  TransverseTabSummary,
+} from '../../types/outputDialogs';
+import { DialogShell } from './DialogShell';
+import {
+  DataTable,
+  type DataTableColumn,
+  DialogEmptyState,
+  DialogTabs,
+  ReadOnlyField,
+  SectionCard,
+  StatusBadge,
+  dialogSelectClass,
+} from './OutputDialogControls';
+import { TransverseBracingDrawing, TransverseSectionPreview } from './TransverseBracingDrawing';
 
-const GIRDER_OPTIONS = ['G1-G2', 'G2-G3', 'G3-G4'];
-const LOAD_OPTIONS = ['Envelope', 'SW', 'DL + LL', 'BASIC_1', 'BASIC_2', 'BASIC_3'];
+const TRANSVERSE_DIALOG_TITLE = 'Transverse Member Design';
 
-export const TransverseMemberDesignDialog: React.FC = () => {
-  const isOpen = useBridgeStore((s) => s.isTransverseDesignModalOpen);
-  const setOpen = useBridgeStore((s) => s.setTransverseDesignModalOpen);
+const TRANSVERSE_DIALOG_SIZE = {
+  width: '1100px',
+  height: '720px',
+  minWidth: 'min(950px, calc(100vw - 24px))',
+  minHeight: 'min(550px, calc(100vh - 24px))',
+} as const;
 
-  const [activeTab, setActiveTab] = useState<'crossbracing' | 'endDiaphragm'>('crossbracing');
-  const [selectedGirder, setSelectedGirder] = useState<string>('G1-G2');
-  const [selectedLoadCase, setSelectedLoadCase] = useState<string>('Envelope');
+const TRANSVERSE_GLOBAL_FIELDS = {
+  girder: 'Select Girder',
+  loadCase: 'Load Combination',
+} as const;
 
-  // Close on Escape key
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        setOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, setOpen]);
+const TRANSVERSE_TABS: readonly {
+  id: TransverseTabId;
+  label: string;
+}[] = [
+  { id: 'crossbracing', label: 'Crossbracing' },
+  { id: 'endDiaphragm', label: 'End Diaphragm' },
+];
 
-  if (!isOpen) return null;
+const TRANSVERSE_CARD_TITLES = {
+  sectionInputs: 'Section Inputs:',
+  designCheck: 'Design Check Results:',
+} as const;
 
-  const currentData = activeTab === 'crossbracing'
-    ? mockTransverseDesignData.crossbracing
-    : mockTransverseDesignData.endDiaphragm;
+type TransverseInputGroup = 'crossbracing' | 'weldedBeam';
 
-  const inp = currentData.inputs;
-  const sp = currentData.sectionProps;
-  const results = currentData.results;
+interface TransverseInputFieldConfig {
+  key: string;
+  label: string;
+  kind: 'text' | 'checkbox';
+  group?: TransverseInputGroup;
+}
 
-  // ── Helper: Render read-only text input field for Section Inputs ──────────
-  const renderInputField = (label: string, value: string | number) => (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '3px 0',
-        gap: '8px',
-        width: '100%',
-        minWidth: 0,
-        boxSizing: 'border-box',
-      }}
-    >
-      <span
-        style={{
-          fontSize: '11px',
-          color: '#222222',
-          fontWeight: 500,
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          flex: '1 1 auto',
-          minWidth: 0,
-        }}
-        title={label}
-      >
-        {label}
-      </span>
-      <input
-        type="text"
-        readOnly
-        value={String(value)}
-        title={String(value)}
-        style={{
-          width: '135px',
-          height: '24px',
-          background: '#ffffff',
-          border: '1px solid #8c8c8c',
-          borderRadius: '4px',
-          padding: '2px 8px',
-          fontSize: '11px',
-          fontWeight: 500,
-          color: '#1a1a1a',
-          outline: 'none',
-          boxSizing: 'border-box',
-          flexShrink: 0,
-        }}
-      />
-    </div>
+const TRANSVERSE_CROSSBRACING_INPUT_FIELDS: readonly TransverseInputFieldConfig[] = [
+  { key: 'design', label: 'Design:', kind: 'text' },
+  { key: 'no_of_cb', label: 'No. of Crossbracing:', kind: 'text' },
+  { key: 'bracing_type', label: 'Type of Bracing:', kind: 'text' },
+  { key: 'connection_type', label: 'Type of Connection:', kind: 'text' },
+  {
+    key: 'bracing_section_type',
+    label: 'Bracing Section Type:',
+    kind: 'text',
+  },
+  {
+    key: 'bracing_section_designation',
+    label: 'Bracing Section Designation:',
+    kind: 'text',
+  },
+  { key: 'top_chord_enabled', label: 'Top Chord', kind: 'checkbox' },
+  {
+    key: 'top_chord_section_type',
+    label: 'Top Chord Section Type:',
+    kind: 'text',
+  },
+  {
+    key: 'top_chord_section_designation',
+    label: 'Top Chord Section Designation:',
+    kind: 'text',
+  },
+  { key: 'bottom_chord_enabled', label: 'Bottom Chord', kind: 'checkbox' },
+  {
+    key: 'bottom_chord_section_type',
+    label: 'Bottom Chord Section Type:',
+    kind: 'text',
+  },
+  {
+    key: 'bottom_chord_section_designation',
+    label: 'Bottom Chord Section Designation:',
+    kind: 'text',
+  },
+  { key: 'spacing', label: 'Spacing:', kind: 'text' },
+];
+
+const TRANSVERSE_END_DIAPHRAGM_INPUT_FIELDS: readonly TransverseInputFieldConfig[] =
+  [
+    { key: 'design', label: 'Design:', kind: 'text' },
+    { key: 'type', label: 'Type:', kind: 'text' },
+    {
+      key: 'no_of_ed',
+      label: 'No. of End-Diaphragms:',
+      kind: 'text',
+    },
+    { key: 'connection_type', label: 'Type of Connection:', kind: 'text' },
+    {
+      key: 'bracing_type',
+      label: 'Type of Bracing:',
+      kind: 'text',
+      group: 'crossbracing',
+    },
+    {
+      key: 'bracing_section_type',
+      label: 'Bracing Section Type:',
+      kind: 'text',
+      group: 'crossbracing',
+    },
+    {
+      key: 'bracing_section_designation',
+      label: 'Bracing Section Designation:',
+      kind: 'text',
+      group: 'crossbracing',
+    },
+    {
+      key: 'top_chord_enabled',
+      label: 'Top Chord',
+      kind: 'checkbox',
+      group: 'crossbracing',
+    },
+    {
+      key: 'top_chord_section_type',
+      label: 'Top Chord Section Type:',
+      kind: 'text',
+      group: 'crossbracing',
+    },
+    {
+      key: 'top_chord_section_designation',
+      label: 'Top Chord Section Designation:',
+      kind: 'text',
+      group: 'crossbracing',
+    },
+    {
+      key: 'bottom_chord_enabled',
+      label: 'Bottom Chord',
+      kind: 'checkbox',
+      group: 'crossbracing',
+    },
+    {
+      key: 'bottom_chord_section_type',
+      label: 'Bottom Chord Section Type:',
+      kind: 'text',
+      group: 'crossbracing',
+    },
+    {
+      key: 'bottom_chord_section_designation',
+      label: 'Bottom Chord Section Designation:',
+      kind: 'text',
+      group: 'crossbracing',
+    },
+    {
+      key: 'is_section_designation',
+      label: 'IS Section Designation:',
+      kind: 'text',
+      group: 'weldedBeam',
+    },
+    {
+      key: 'symmetry',
+      label: 'Symmetry:',
+      kind: 'text',
+      group: 'weldedBeam',
+    },
+    {
+      key: 'total_depth',
+      label: 'Total Depth (mm):',
+      kind: 'text',
+      group: 'weldedBeam',
+    },
+    {
+      key: 'web_thickness',
+      label: 'Web Thickness (mm):',
+      kind: 'text',
+      group: 'weldedBeam',
+    },
+    {
+      key: 'top_flange_width',
+      label: 'Top Flange Width (mm):',
+      kind: 'text',
+      group: 'weldedBeam',
+    },
+    {
+      key: 'top_flange_thickness',
+      label: 'Top Flange Thickness (mm):',
+      kind: 'text',
+      group: 'weldedBeam',
+    },
+    {
+      key: 'bottom_flange_width',
+      label: 'Bottom Flange Width (mm):',
+      kind: 'text',
+      group: 'weldedBeam',
+    },
+    {
+      key: 'bottom_flange_thickness',
+      label: 'Bottom Flange Thickness (mm):',
+      kind: 'text',
+      group: 'weldedBeam',
+    },
+  ];
+
+const isWeldedBeamEndDiaphragm = (
+  inputs: Record<string, unknown>,
+): boolean =>
+  String(inputs.type ?? '').trim().toLowerCase() === 'welded beam';
+
+const getTransverseInputFields = (
+  tab: TransverseTabId,
+  weldedBeam: boolean,
+): readonly TransverseInputFieldConfig[] => {
+  if (tab === 'crossbracing') {
+    return TRANSVERSE_CROSSBRACING_INPUT_FIELDS;
+  }
+
+  const activeGroup: TransverseInputGroup = weldedBeam
+    ? 'weldedBeam'
+    : 'crossbracing';
+
+  return TRANSVERSE_END_DIAPHRAGM_INPUT_FIELDS.filter(
+    (field) => !field.group || field.group === activeGroup,
   );
+};
 
-  // ── Helper: Render checkbox row ───────────────────────────────────────────
-  const renderCheckboxRow = (label: string, checked: boolean) => (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        padding: '3px 0',
-        gap: '6px',
-        width: '100%',
-        boxSizing: 'border-box',
-      }}
-    >
-      <span style={{ fontSize: '11px', color: '#222222', fontWeight: 500 }}>
-        {label}
-      </span>
-      <input
-        type="checkbox"
-        readOnly
-        checked={checked}
-        style={{
-          accentColor: '#8ca624',
-          width: '14px',
-          height: '14px',
-          cursor: 'default',
-        }}
-      />
-    </div>
-  );
+interface TransversePropertyColumn {
+  key: TransversePropertyKey;
+  label: string;
+}
 
-  // ── Helper: Render small property field (label + compact input) ───────────
-  const renderPropField = (label: string, value: string | number) => (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-        gap: '5px',
-        padding: '1.5px 0',
-        minWidth: 0,
-        width: '100%',
-        boxSizing: 'border-box',
-      }}
-    >
-      <span
-        style={{
-          fontSize: '10px',
-          color: '#333333',
-          fontWeight: 500,
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          flexShrink: 1,
-        }}
-        title={label}
-      >
-        {label}
-      </span>
-      <input
-        type="text"
-        readOnly
-        value={String(value)}
-        title={String(value)}
-        style={{
-          width: '50px',
-          height: '21px',
-          background: '#ffffff',
-          border: '1px solid #8c8c8c',
-          borderRadius: '4px',
-          padding: '1px 2px',
-          fontSize: '10.5px',
-          fontWeight: 500,
-          color: '#1a1a1a',
-          textAlign: 'center',
-          outline: 'none',
-          boxSizing: 'border-box',
-          flexShrink: 0,
-        }}
-      />
-    </div>
-  );
+const TRANSVERSE_ANGLE_PROPERTY_COLUMNS: readonly (readonly TransversePropertyColumn[])[] =
+  [
+    [
+      { key: 'L', label: 'L (m)' },
+      { key: 'H', label: 'H (m)' },
+      { key: 'B', label: 'B (m)' },
+      { key: 'tw', label: 'tw (m)' },
+      { key: 'tf', label: 'tF (m)' },
+      { key: 'rz', label: 'rz (cm)' },
+    ],
+    [
+      { key: 'M', label: 'M (Kg/m)' },
+      { key: 'A', label: 'A (cm²)' },
+      { key: 'Iz', label: 'Iz (cm⁴)' },
+      { key: 'Iv', label: 'Iv (cm⁴)' },
+      { key: 'rv', label: 'rv (cm)' },
+    ],
+    [
+      { key: 'Zz', label: 'Zz (cm³)' },
+      { key: 'Zv', label: 'Zv (cm³)' },
+      { key: 'Zuz', label: 'Zuz (cm³)' },
+      { key: 'Zuv', label: 'Zuv (cm³)' },
+    ],
+  ];
 
-  // ── Helper: Render Double-Angle T-Section Preview SVG ─────────────────────
-  const renderDoubleAngleSvg = () => (
-    <svg width="135" height="100" viewBox="0 0 135 100" style={{ overflow: 'visible', flexShrink: 0 }}>
-      {/* Dimension: t = 10 mm (above left angle flange) */}
-      <text x="32" y="13" fill="#8ca624" fontSize="9" fontWeight="600" textAnchor="middle">
-        t = 10 mm
-      </text>
-      {/* Green inward arrows for thickness */}
-      <polygon points="24,18 24,22 27,20" fill="#8ca624" />
-      <polygon points="36,18 36,22 33,20" fill="#8ca624" />
-      <line x1="30" y1="16" x2="30" y2="24" stroke="#8ca624" strokeWidth="0.8" />
+const TRANSVERSE_WELDED_BEAM_PROPERTY_COLUMNS: readonly (readonly TransversePropertyColumn[])[] =
+  [
+    [
+      { key: 'D', label: 'D (mm)' },
+      { key: 'B_top', label: 'B_top (mm)' },
+      { key: 'tf_top', label: 'tf_top (mm)' },
+    ],
+    [
+      { key: 'tw', label: 'tw (mm)' },
+      { key: 'B_bot', label: 'B_bot (mm)' },
+      { key: 'tf_bot', label: 'tf_bot (mm)' },
+    ],
+    [
+      { key: 'A', label: 'A (cm²)' },
+      { key: 'Iz', label: 'Iz (cm⁴)' },
+      { key: 'M', label: 'M (Kg/m)' },
+    ],
+  ];
 
-      {/* Dimension: H = 100 mm (left side of vertical leg) */}
-      <text x="20" y="56" fill="#8ca624" fontSize="9" fontWeight="600" textAnchor="end">
-        H = 100 mm
-      </text>
-      <line x1="24" y1="34" x2="24" y2="76" stroke="#8ca624" strokeWidth="1" />
-      <polygon points="22,36 26,36 24,32" fill="#8ca624" />
-      <polygon points="22,74 26,74 24,78" fill="#8ca624" />
+type TransverseSectionSlot = 'bracing' | 'topChord' | 'bottomChord';
 
-      {/* Double Angle Section (back-to-back with small gap) */}
-      {/* Left Angle: horizontal flange x=28 to 67 (y=32 to 37), vertical leg x=62 to 67 (y=37 to 78) */}
-      <path
-        d="M 28 32 L 67 32 L 67 78 L 62 78 L 62 37 L 28 37 Z"
-        fill="#ffffff"
-        stroke="#1e1e1e"
-        strokeWidth="1.5"
-      />
-      {/* Right Angle: horizontal flange x=69 to 108 (y=32 to 37), vertical leg x=69 to 74 (y=37 to 78) */}
-      <path
-        d="M 69 32 L 108 32 L 108 37 L 74 37 L 74 78 L 69 78 Z"
-        fill="#ffffff"
-        stroke="#1e1e1e"
-        strokeWidth="1.5"
-      />
+interface TransverseSectionCardConfig {
+  slot: TransverseSectionSlot;
+  title: string;
+  columns: readonly (readonly TransversePropertyColumn[])[];
+  fullWidth?: boolean;
+}
 
-      {/* Dimension: W = 200 mm (below angles) */}
-      <line x1="28" y1="87" x2="108" y2="87" stroke="#8ca624" strokeWidth="1" />
-      <polygon points="32,85 32,89 28,87" fill="#8ca624" />
-      <polygon points="104,85 104,89 108,87" fill="#8ca624" />
-      <text x="68" y="97" fill="#8ca624" fontSize="9" fontWeight="600" textAnchor="middle">
-        W = 200 mm
-      </text>
-    </svg>
-  );
+const TRANSVERSE_SECTION_CARDS = {
+  crossbracing: [
+    {
+      slot: 'bracing',
+      title: 'Bracing',
+      columns: TRANSVERSE_ANGLE_PROPERTY_COLUMNS,
+    },
+    {
+      slot: 'topChord',
+      title: 'Top Chord',
+      columns: TRANSVERSE_ANGLE_PROPERTY_COLUMNS,
+    },
+    {
+      slot: 'bottomChord',
+      title: 'Bottom Chord',
+      columns: TRANSVERSE_ANGLE_PROPERTY_COLUMNS,
+    },
+  ],
+  endDiaphragmCrossBracing: [
+    {
+      slot: 'bracing',
+      title: 'End Diaphragm',
+      columns: TRANSVERSE_ANGLE_PROPERTY_COLUMNS,
+    },
+    {
+      slot: 'topChord',
+      title: 'Top Chord',
+      columns: TRANSVERSE_ANGLE_PROPERTY_COLUMNS,
+    },
+    {
+      slot: 'bottomChord',
+      title: 'Bottom Chord',
+      columns: TRANSVERSE_ANGLE_PROPERTY_COLUMNS,
+    },
+  ],
+  endDiaphragmWeldedBeam: [
+    {
+      slot: 'bracing',
+      title: 'End Diaphragm',
+      columns: TRANSVERSE_WELDED_BEAM_PROPERTY_COLUMNS,
+      fullWidth: true,
+    },
+  ],
+} as const satisfies Record<string, readonly TransverseSectionCardConfig[]>;
 
-  // ── Helper: Render a Section Properties Card (Bracing / Top Chord / Bottom Chord) ──
-  const renderSectionCard = (title: string) => (
-    <div
-      style={{
-        border: '1px solid #dcdcdc',
-        borderRadius: '6px',
-        padding: '8px 12px',
-        background: '#ffffff',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '4px',
-        width: '100%',
-        minWidth: 0,
-        boxSizing: 'border-box',
-      }}
-    >
-      <div style={{ fontSize: '11px', fontWeight: 700, color: '#1a1a1a', marginBottom: '2px' }}>
-        {title}
-      </div>
+const getTransverseSectionCards = (
+  tab: TransverseTabId,
+  weldedBeam: boolean,
+): readonly TransverseSectionCardConfig[] => {
+  if (tab === 'crossbracing') {
+    return TRANSVERSE_SECTION_CARDS.crossbracing;
+  }
+  return weldedBeam
+    ? TRANSVERSE_SECTION_CARDS.endDiaphragmWeldedBeam
+    : TRANSVERSE_SECTION_CARDS.endDiaphragmCrossBracing;
+};
 
+type TransverseResultsColumnId =
+  | 'member'
+  | 'forceType'
+  | 'force'
+  | 'section'
+  | 'connection'
+  | 'slenderness'
+  | 'capacity'
+  | 'utilization'
+  | 'status';
+
+interface TransverseResultsColumnConfig {
+  id: TransverseResultsColumnId;
+  header: string;
+  align: 'left' | 'center' | 'right';
+}
+
+const TRANSVERSE_RESULTS_COLUMNS: readonly TransverseResultsColumnConfig[] =
+  [
+    { id: 'member', header: 'Member', align: 'center' },
+    { id: 'forceType', header: 'Force Type', align: 'left' },
+    { id: 'force', header: 'Force (kN)', align: 'center' },
+    { id: 'section', header: 'Section', align: 'center' },
+    { id: 'connection', header: 'Connection', align: 'center' },
+    { id: 'slenderness', header: 'λ (slend.)', align: 'center' },
+    { id: 'capacity', header: 'Capacity (kN)', align: 'center' },
+    { id: 'utilization', header: 'Utilization Ratio', align: 'center' },
+    { id: 'status', header: 'Status', align: 'center' },
+  ] as const;
+
+const TRANSVERSE_EMPTY_MESSAGES = {
+  noSelection:
+    'Select a girder pair and load combination to view transverse design results.',
+  noResults: (girderPair: string, loadCase: string) =>
+    `No transverse design results are available for ${girderPair || '—'} / ${loadCase || '—'}.`,
+  noTabData: 'No transverse member details are available for this selection.',
+  noDesignChecks: 'No design checks are available for this selection.',
+} as const;
+
+interface TransverseTabPanelProps {
+  tab: TransverseTabId;
+  girderPair: string;
+  data: TransverseTabSummary | null;
+  checkRows: TransverseMemberCheckRow[];
+  checkMessage?: string;
+  panelId: string;
+  labelledBy: string;
+}
+
+const formatInputValue = (
+  value: string | number | boolean | null | undefined,
+): string => {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  const text = String(value).trim();
+  return text || '—';
+};
+
+const formatPropertyValue = (
+  value: TransversePropertyValue | undefined,
+): string => {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return '—';
+    return String(Number(value.toPrecision(4)));
+  }
+  return value.trim() || '—';
+};
+
+const formatMetric = (
+  value: number | string | null | undefined,
+  fractionDigits: number,
+): string => {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return '—';
+    return value.toFixed(fractionDigits);
+  }
+  return value.trim() || '—';
+};
+
+const sectionTypeOf = (section: TransverseSectionDetail | null) =>
+  section?.sectionType ?? null;
+
+const statusTone = (status: TransverseMemberCheckRow['status']) => {
+  if (status === 'PASS') return 'pass' as const;
+  if (status === 'FAIL') return 'fail' as const;
+  return 'neutral' as const;
+};
+
+/** Both transverse member types use this panel; the selected section family determines its fields and property columns. */
+const TransverseTabPanel: React.FC<TransverseTabPanelProps> = ({
+  tab,
+  girderPair,
+  data,
+  checkRows,
+  checkMessage,
+  panelId,
+  labelledBy,
+}) => {
+  if (!data) {
+    return (
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '135px repeat(3, minmax(95px, 1fr))',
-          gap: '8px',
-          alignItems: 'center',
-          width: '100%',
-          minWidth: 0,
-        }}
+        id={panelId}
+        role="tabpanel"
+        aria-labelledby={labelledBy}
+        className="flex min-h-0 flex-1 flex-col"
       >
-        {/* Col 1: Section preview SVG */}
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minWidth: 0, overflow: 'hidden' }}>
-          {renderDoubleAngleSvg()}
-        </div>
-
-        {/* Col 2: Dimensions */}
-        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          {renderPropField('L (m)', sp.geo.L)}
-          {renderPropField('H (m)', sp.geo.H)}
-          {renderPropField('B (m)', sp.geo.B)}
-          {renderPropField('tw (m)', sp.geo.tw)}
-          {renderPropField('tf (m)', sp.geo.tf)}
-          {renderPropField('rz (cm)', sp.geo.rz)}
-        </div>
-
-        {/* Col 3: Section Properties */}
-        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          {renderPropField('M (Kg/m)', sp.props.M)}
-          {renderPropField('A (cm²)', sp.props.A)}
-          {renderPropField('Iz (cm⁴)', sp.props.Iz)}
-          {renderPropField('Iv (cm⁴)', sp.props.Iv)}
-          {renderPropField('rv (cm)', sp.props.rv)}
-        </div>
-
-        {/* Col 4: Moduli */}
-        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          {renderPropField('Zz (cm³)', sp.moduli.Zz)}
-          {renderPropField('Zv (cm³)', sp.moduli.Zv)}
-          {renderPropField('Zuz (cm³)', sp.moduli.Zuz)}
-          {renderPropField('Zuv (cm³)', sp.moduli.Zuv)}
-        </div>
+        <DialogEmptyState title={TRANSVERSE_EMPTY_MESSAGES.noTabData} />
       </div>
+    );
+  }
+
+  const weldedBeam =
+    tab === 'endDiaphragm' && isWeldedBeamEndDiaphragm(data.inputs);
+  const inputFields = getTransverseInputFields(tab, weldedBeam);
+  const sectionCards = getTransverseSectionCards(tab, weldedBeam);
+
+  const columns: DataTableColumn<TransverseMemberCheckRow>[] =
+    TRANSVERSE_RESULTS_COLUMNS.map((column) => ({
+      id: column.id,
+      header: column.header,
+      align: 'left',
+      headerClassName: 'text-center',
+      render: (row) => {
+        switch (column.id) {
+          case 'member':
+            return row.member || '—';
+          case 'forceType':
+            return row.forceType || '—';
+          case 'force':
+            return formatMetric(row.force, 3);
+          case 'section':
+            return row.section || '—';
+          case 'connection':
+            return row.connection || '—';
+          case 'slenderness':
+            return formatMetric(row.slenderness, 1);
+          case 'capacity':
+            return formatMetric(row.capacity, 2);
+          case 'utilization':
+            return formatMetric(row.ur, 3);
+          case 'status':
+            return (
+              <StatusBadge
+                className="border-0 bg-transparent px-0"
+                status={statusTone(row.status)}
+                label={row.status}
+              />
+            );
+          default:
+            return '—';
+        }
+      },
+    }));
+
+  const buildBracingDiagramBox = () => (
+    <SectionCard
+      className="overflow-hidden"
+      bodyClassName="p-2"
+    >
+      <TransverseBracingDrawing data={data} girderPair={girderPair} />
+    </SectionCard>
+  );
+
+  const buildSectionInputsBox = () => (
+    <SectionCard
+      title={TRANSVERSE_CARD_TITLES.sectionInputs}
+      className="min-w-0"
+      bodyClassName="space-y-0.5 pt-2"
+    >
+      {inputFields.map((field) =>
+        field.kind === 'checkbox' ? (
+          <div
+            key={field.key}
+            className="flex items-center justify-between gap-3 py-[3px]"
+          >
+            <span className="min-w-0 text-[11px] font-medium leading-tight text-main">
+              {field.label}
+            </span>
+            <input
+              type="checkbox"
+              checked={Boolean(data.inputs[field.key])}
+              disabled
+              aria-label={field.label}
+              className="h-3.5 w-3.5 shrink-0 accent-accent"
+            />
+          </div>
+        ) : (
+          <ReadOnlyField
+            key={field.key}
+            label={field.label}
+            value={formatInputValue(data.inputs[field.key])}
+            width={146}
+            className="min-w-0 gap-2 py-[3px]"
+            labelClassName="min-w-0 whitespace-normal leading-tight"
+            inputClassName="h-[25px] text-[10.5px]"
+          />
+        ),
+      )}
+    </SectionCard>
+  );
+
+  const buildSectionCardsPanel = () => (
+    <div className="flex min-w-0 flex-col gap-2.5">
+      {sectionCards.map((card) => {
+        const section = data.sections[card.slot];
+
+        return (
+          <SectionCard
+            key={`${tab}-${card.slot}`}
+            title={card.title}
+            className="min-w-0"
+            bodyClassName="pt-2"
+          >
+            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start">
+              <TransverseSectionPreview
+                title={card.title}
+                sectionType={sectionTypeOf(section)}
+                dimensions={section?.dimensions}
+              />
+              <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-3">
+                {card.columns.map((column, columnIndex) => (
+                  <div
+                    key={`${card.slot}-${columnIndex}`}
+                    className="min-w-0 space-y-0.5"
+                  >
+                    {column.map((property) => (
+                      <ReadOnlyField
+                        key={property.key}
+                        label={property.label}
+                        value={formatPropertyValue(
+                          section?.properties[property.key],
+                        )}
+                        width={54}
+                        className="gap-1 py-0.5"
+                        labelClassName="min-w-0 text-[10px] text-sub"
+                        inputClassName="h-[21px] px-1 text-center text-[10.5px]"
+                      />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </SectionCard>
+        );
+      })}
     </div>
+  );
+
+  const buildResultTextCard = () => (
+    <SectionCard title={TRANSVERSE_CARD_TITLES.designCheck}>
+      <DataTable
+        columns={columns}
+        rows={checkRows}
+        getRowKey={(row, rowIndex) =>
+          `${row.member}-${row.forceType}-${rowIndex}`
+        }
+        ariaLabel="Transverse member design check results"
+        caption="Transverse member design check results"
+        emptyMessage={checkMessage ?? TRANSVERSE_EMPTY_MESSAGES.noDesignChecks}
+        density="compact"
+        stickyHeader
+        maxHeight={200}
+        variant="light"
+      />
+    </SectionCard>
   );
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Transverse Member Design"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0, 0, 0, 0.45)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1600,
-        padding: '12px',
-      }}
-      onClick={(e) => e.stopPropagation()}
-      onPointerDown={(e) => e.stopPropagation()}
-      onMouseDown={(e) => e.stopPropagation()}
+      id={panelId}
+      role="tabpanel"
+      aria-labelledby={labelledBy}
+      className="flex flex-col gap-3"
     >
-      {/* Dialog Shell */}
-      <div
-        className="resize overflow-hidden"
-        style={{
-          width: '1100px',
-          minWidth: '780px',
-          maxWidth: '96vw',
-          height: '780px',
-          minHeight: '480px',
-          maxHeight: '96vh',
-          background: '#ffffff',
-          border: '1px solid #90AF13',
-          borderRadius: '4px',
-          boxShadow: '0 8px 30px rgba(0, 0, 0, 0.3)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          resize: 'both',
-        }}
-        onClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        {/* ── Custom Title Bar (green bottom line) ──────────────────────────── */}
-        <div
-          style={{
-            height: '32px',
-            background: '#f4f4f4',
-            borderBottom: '1px solid #90AF13',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingLeft: '8px',
-            userSelect: 'none',
-            flexShrink: 0,
-            boxSizing: 'border-box',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <img
-              src="/vectors/Osdag_logo.svg"
-              alt="Osdag"
-              width={20}
-              height={20}
-              style={{ display: 'block' }}
-            />
-            <span
-              style={{
-                fontSize: '12px',
-                fontWeight: 600,
-                color: '#1f1f1f',
-              }}
-            >
-              Transverse Member Design
-            </span>
-          </div>
+      {buildBracingDiagramBox()}
 
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            aria-label="Close"
-            className="dialog-close-btn"
-          >
-            ✕
-          </button>
-        </div>
+      <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:items-start">
+        {buildSectionInputsBox()}
 
-        {/* ── Fixed Header Area: Selectors + Tab Bar ───────────────────────── */}
-        <div
-          style={{
-            flexShrink: 0,
-            padding: '12px 14px 0 14px',
-            background: '#ffffff',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px',
-          }}
-        >
-          {/* ── Top Control Cards (Select Girder & Load Combination) ──────── */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            {/* Select Girder Card */}
-            <div
-              style={{
-                border: '1px solid #c8c8c8',
-                borderRadius: '6px',
-                padding: '6px 12px 10px 12px',
-                background: '#ffffff',
-              }}
-            >
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#1a1a1a', marginBottom: '6px' }}>
-                Select Girder
-              </div>
-              <select
-                value={selectedGirder}
-                onChange={(e) => setSelectedGirder(e.target.value)}
-                style={{
-                  width: '100%',
-                  height: '26px',
-                  background: '#ffffff',
-                  border: '1.5px solid #222222',
-                  borderRadius: '5px',
-                  padding: '2px 8px',
-                  fontSize: '11.5px',
-                  fontWeight: 500,
-                  color: '#1a1a1a',
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                }}
-              >
-                {GIRDER_OPTIONS.map((g) => (
-                  <option key={g} value={g}>{g}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Load Combination Card */}
-            <div
-              style={{
-                border: '1px solid #c8c8c8',
-                borderRadius: '6px',
-                padding: '6px 12px 10px 12px',
-                background: '#ffffff',
-              }}
-            >
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#1a1a1a', marginBottom: '6px' }}>
-                Load Combination
-              </div>
-              <select
-                value={selectedLoadCase}
-                onChange={(e) => setSelectedLoadCase(e.target.value)}
-                style={{
-                  width: '100%',
-                  height: '26px',
-                  background: '#ffffff',
-                  border: '1.5px solid #222222',
-                  borderRadius: '5px',
-                  padding: '2px 8px',
-                  fontSize: '11.5px',
-                  fontWeight: 500,
-                  color: '#1a1a1a',
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                }}
-              >
-                {LOAD_OPTIONS.map((lc) => (
-                  <option key={lc} value={lc}>{lc}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* ── Tab Bar ─────────────────────────────────────────────────────── */}
-          <div style={{ display: 'flex', gap: '2px', borderBottom: '1px solid #c8c8c8', marginTop: '2px' }}>
-            {[
-              { id: 'crossbracing', label: 'Crossbracing' },
-              { id: 'endDiaphragm', label: 'End Diaphragm' },
-            ].map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id as any)}
-                  style={{
-                    padding: '7px 24px',
-                    fontSize: '11.5px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    background: active ? '#90AF13' : '#ffffff',
-                    color: active ? '#ffffff' : '#3a3a3a',
-                    border: active ? '1px solid #90AF13' : '1px solid #c8c8c8',
-                    borderBottom: active ? 'none' : '1px solid #c8c8c8',
-                    borderRadius: '4px 4px 0 0',
-                    marginBottom: '-1px',
-                    zIndex: active ? 1 : 0,
-                    transition: 'all 0.12s ease',
-                  }}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>{/* END fixed header area */}
-
-        {/* ── Scrollable Tab Content Frame ─────────────────────────────────── */}
-        <div
-          style={{
-            flex: 1,
-            minHeight: 0,
-            overflowY: 'auto',
-            overflowX: 'auto',
-            borderTop: 'none',
-            padding: '14px',
-            background: '#ffffff',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '14px',
-          }}
-        >
-            {/* Card 1: Top Bracing Schematic Card (Responsive SVG) */}
-            <div
-              style={{
-                border: '1px solid #c8c8c8',
-                borderRadius: '6px',
-                padding: '12px 14px',
-                background: '#ffffff',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                minWidth: '880px',
-                width: '100%',
-                boxSizing: 'border-box',
-              }}
-            >
-              <svg width="100%" height="150" viewBox="0 0 700 150" style={{ overflow: 'visible', maxWidth: '680px' }}>
-                {/* Left Girder (I-beam) */}
-                <rect x="180" y="24" width="44" height="7" fill="#ffffff" stroke="#1e1e1e" strokeWidth="1.8" />
-                <rect x="199" y="31" width="6" height="88" fill="#ffffff" stroke="#1e1e1e" strokeWidth="1.8" />
-                <rect x="180" y="119" width="44" height="7" fill="#ffffff" stroke="#1e1e1e" strokeWidth="1.8" />
-
-                {/* Right Girder (I-beam) */}
-                <rect x="476" y="24" width="44" height="7" fill="#ffffff" stroke="#1e1e1e" strokeWidth="1.8" />
-                <rect x="495" y="31" width="6" height="88" fill="#ffffff" stroke="#1e1e1e" strokeWidth="1.8" />
-                <rect x="476" y="119" width="44" height="7" fill="#ffffff" stroke="#1e1e1e" strokeWidth="1.8" />
-
-                {/* Top Chord connecting G1 and G2 webs */}
-                <line x1="205" y1="42" x2="495" y2="42" stroke="#1e1e1e" strokeWidth="2.2" />
-
-                {/* Bottom Chord connecting G1 and G2 webs */}
-                <line x1="205" y1="108" x2="495" y2="108" stroke="#1e1e1e" strokeWidth="2.2" />
-
-                {/* Diagonal 1 (Top Left to Bottom Right) */}
-                <line x1="205" y1="42" x2="495" y2="108" stroke="#1e1e1e" strokeWidth="2" />
-
-                {/* Diagonal 2 (Bottom Left to Top Right) */}
-                <line x1="205" y1="108" x2="495" y2="42" stroke="#1e1e1e" strokeWidth="2" />
-
-                {/* Labels */}
-                <text x="202" y="142" fill="#8ca624" fontSize="11" fontWeight="700" textAnchor="middle">
-                  Girder G1
-                </text>
-                <text x="498" y="142" fill="#8ca624" fontSize="11" fontWeight="700" textAnchor="middle">
-                  Girder G2
-                </text>
-                <text x="350" y="144" fill="#8ca624" fontSize="12" fontWeight="700" textAnchor="middle">
-                  {currentData.schematicLabel}
-                </text>
-              </svg>
-            </div>
-
-            {/* Card 2: 2-Column Section Inputs & Properties */}
-            <div
-              style={{
-                display: 'flex',
-                gap: '14px',
-                alignItems: 'flex-start',
-                width: '100%',
-                minWidth: '880px',
-                boxSizing: 'border-box',
-              }}
-            >
-              {/* Left Column: Section Inputs Card */}
-              <div
-                style={{
-                  flex: '0 0 360px',
-                  width: '360px',
-                  minWidth: '360px',
-                  maxWidth: '360px',
-                  border: '1px solid #c8c8c8',
-                  borderRadius: '6px',
-                  padding: '12px 14px',
-                  background: '#ffffff',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '4px',
-                  boxSizing: 'border-box',
-                  overflow: 'hidden',
-                }}
-              >
-                <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#1a1a1a', marginBottom: '6px' }}>
-                  Section Inputs:
-                </div>
-
-                {renderInputField('Design:', inp.design)}
-                {activeTab === 'crossbracing' ? (
-                  <>
-                    {renderInputField('No. of Crossbracing:', (inp as any).no_of_cb)}
-                    {renderInputField('Type of Bracing:', inp.bracing_type)}
-                    {renderInputField('Type of Connection:', inp.connection_type)}
-                    {renderInputField('Bracing Section Type:', inp.bracing_section_type)}
-                    {renderInputField('Bracing Section Designation:', inp.bracing_section_designation)}
-                    {renderCheckboxRow('Top Chord', inp.top_chord_enabled)}
-                    {renderInputField('Top Chord Section Type:', inp.top_chord_section_type)}
-                    {renderInputField('Top Chord Section Designation:', inp.top_chord_section_designation)}
-                    {renderCheckboxRow('Bottom Chord', inp.bottom_chord_enabled)}
-                    {renderInputField('Bottom Chord Section Type:', inp.bottom_chord_section_type)}
-                    {renderInputField('Bottom Chord Section Designation:', inp.bottom_chord_section_designation)}
-                    {renderInputField('Spacing:', (inp as any).spacing)}
-                  </>
-                ) : (
-                  <>
-                    {renderInputField('Type:', (inp as any).type)}
-                    {renderInputField('No. of End-Diaphragms:', (inp as any).no_of_ed)}
-                    {renderInputField('Type of Connection:', inp.connection_type)}
-                    {renderInputField('Type of Bracing:', inp.bracing_type)}
-                    {renderInputField('Bracing Section Type:', inp.bracing_section_type)}
-                    {renderInputField('Bracing Section Designation:', inp.bracing_section_designation)}
-                    {renderCheckboxRow('Top Chord', inp.top_chord_enabled)}
-                    {renderInputField('Top Chord Section Type:', inp.top_chord_section_type)}
-                    {renderInputField('Top Chord Section Designation:', inp.top_chord_section_designation)}
-                    {renderCheckboxRow('Bottom Chord', inp.bottom_chord_enabled)}
-                    {renderInputField('Bottom Chord Section Type:', inp.bottom_chord_section_type)}
-                    {renderInputField('Bottom Chord Section Designation:', inp.bottom_chord_section_designation)}
-                  </>
-                )}
-              </div>
-
-              {/* Right Column: 3 Stacked Section Properties Cards */}
-              <div
-                style={{
-                  flex: '1 1 500px',
-                  minWidth: '500px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
-                  boxSizing: 'border-box',
-                }}
-              >
-                {renderSectionCard(activeTab === 'crossbracing' ? 'Bracing' : 'End Diaphragm')}
-                {renderSectionCard('Top Chord')}
-                {renderSectionCard('Bottom Chord')}
-              </div>
-            </div>
-
-            {/* Card 3: Design Check Results Table */}
-            <div
-              style={{
-                border: '1px solid #c8c8c8',
-                borderRadius: '6px',
-                padding: '12px 14px',
-                background: '#ffffff',
-                minWidth: '880px',
-                width: '100%',
-                boxSizing: 'border-box',
-              }}
-            >
-              <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#1a1a1a', marginBottom: '8px' }}>
-                Design Check Results:
-              </div>
-
-              <div style={{ maxHeight: '240px', overflowY: 'auto', border: '1px solid #707070', borderRadius: '2px' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px', background: '#ffffff' }}>
-                  <thead>
-                    <tr style={{ background: '#f0f0f0', position: 'sticky', top: 0, zIndex: 2 }}>
-                      {['Member', 'Force Type', 'Force (kN)', 'Section', 'Connection', 'λ (slend.)', 'Capacity (kN)', 'Utilization Ratio', 'Status'].map((h, i) => (
-                        <th
-                          key={h}
-                          style={{
-                            borderBottom: '1.5px solid #707070',
-                            borderRight: i < 8 ? '1px solid #707070' : 'none',
-                            padding: '6px 8px',
-                            fontWeight: 700,
-                            color: '#1a1a1a',
-                            textAlign: 'center',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {results.map((row, idx) => (
-                      <tr
-                        key={idx}
-                        style={{
-                          borderBottom: '1px solid #707070',
-                          background: '#ffffff',
-                        }}
-                      >
-                        <td style={{ padding: '4px 8px', textAlign: 'center', color: '#1a1a1a', borderRight: '1px solid #707070' }}>
-                          {row.member}
-                        </td>
-                        <td style={{ padding: '4px 8px', textAlign: 'left', color: '#1a1a1a', borderRight: '1px solid #707070', paddingLeft: '10px' }}>
-                          {row.forceType}
-                        </td>
-                        <td style={{ padding: '4px 8px', textAlign: 'center', color: '#1a1a1a', borderRight: '1px solid #707070' }}>
-                          {typeof row.force === 'number' ? row.force.toFixed(3) : row.force}
-                        </td>
-                        <td style={{ padding: '4px 8px', textAlign: 'center', color: '#1a1a1a', borderRight: '1px solid #707070' }}>
-                          {row.section}
-                        </td>
-                        <td style={{ padding: '4px 8px', textAlign: 'center', color: '#1a1a1a', borderRight: '1px solid #707070' }}>
-                          {row.connection}
-                        </td>
-                        <td style={{ padding: '4px 8px', textAlign: 'center', color: '#1a1a1a', borderRight: '1px solid #707070' }}>
-                          {row.slenderness}
-                        </td>
-                        <td style={{ padding: '4px 8px', textAlign: 'center', color: '#1a1a1a', borderRight: '1px solid #707070' }}>
-                          {typeof row.capacity === 'number' ? row.capacity.toFixed(2) : row.capacity}
-                        </td>
-                        <td style={{ padding: '4px 8px', textAlign: 'center', color: '#1a1a1a', borderRight: '1px solid #707070' }}>
-                          {typeof row.ur === 'number' ? row.ur.toFixed(3) : row.ur}
-                        </td>
-                        <td style={{ padding: '4px 8px', textAlign: 'center', color: '#2e7d32', fontWeight: 700 }}>
-                          {row.status}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>{/* END scrollable content */}
-
-          {/* ── Fixed Bottom Bar (green top line) ────────────────────────────── */}
-          <div
-            style={{
-              height: '20px',
-              background: '#ffffff',
-              borderTop: '1px solid #90AF13',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'flex-end',
-              paddingRight: '4px',
-              flexShrink: 0,
-              boxSizing: 'border-box',
-            }}
-          />
-        </div>{/* END dialog shell */}
+        {buildSectionCardsPanel()}
       </div>
+
+      {buildResultTextCard()}
+    </div>
+  );
+};
+
+const isDisplayableTransverseLoadCase = (loadCase: string): boolean => {
+  const head = loadCase.split(':', 1)[0].trim().toUpperCase();
+  return (
+    head === 'ENVELOPE ULS' ||
+    head === 'ENVELOPE SLS' ||
+    ['BASIC', 'SEISMIC', 'SLS_RARE', 'SLS_FREQUENT'].some((prefix) =>
+      head.startsWith(prefix),
+    )
+  );
+};
+
+const panelIdFor = (tab: TransverseTabId) => `transverse-panel-${tab}`;
+const tabIdFor = (tab: TransverseTabId) => `transverse-tabs-tab-${tab}`;
+
+export const TransverseMemberDesignDialog: React.FC = () => {
+  const isOpen = useBridgeStore((s) => s.isTransverseDesignModalOpen);
+  return isOpen ? <TransverseMemberDesign /> : null;
+};
+
+function TransverseMemberDesign() {
+  const setOpen = useBridgeStore((s) => s.setTransverseDesignModalOpen);
+  const designMembers = useBridgeStore((s) => s.designMembers);
+  const designLoadCases = useBridgeStore((s) => s.designLoadCases);
+
+  // Each transverse bay spans adjacent entries in the model's ordered girder list.
+  const girderOptions = useMemo(
+    () =>
+      designMembers
+        .slice(0, -1)
+        .map((member, index) => `${member}-${designMembers[index + 1]}`),
+    [designMembers],
+  );
+
+  const loadCaseOptions = useMemo(
+    () => [
+      'Envelope',
+      ...designLoadCases.filter(isDisplayableTransverseLoadCase),
+    ],
+    [designLoadCases],
+  );
+
+  const [activeTab, setActiveTab] =
+    useState<TransverseTabId>('crossbracing');
+  const [requestedPair, onGirderPairChanged] = useState('');
+  const [requestedLoad, onLoadCombinationChanged] = useState('Envelope');
+  const selectedGirder = girderOptions.includes(requestedPair) ? requestedPair : girderOptions[0] ?? '';
+  const selectedLoadCase = loadCaseOptions.includes(requestedLoad) ? requestedLoad : 'Envelope';
+
+  // Pair changes populate both layouts. Load changes refresh only design check rows.
+  const loadData = useCallback(
+    (signal: AbortSignal) => outputDialogDataSource.getTransverseDesignSummary(selectedGirder, 'Envelope', signal),
+    [selectedGirder],
+  );
+  const getForcesForLc = useCallback(
+    (signal: AbortSignal) => outputDialogDataSource.getTransverseDesignSummary(selectedGirder, selectedLoadCase, signal),
+    [selectedGirder, selectedLoadCase],
+  );
+  const state = useOutputRequest(Boolean(selectedGirder), loadData);
+  const forces = useOutputRequest(Boolean(selectedGirder) && selectedLoadCase !== 'Envelope', getForcesForLc);
+  const checks = selectedLoadCase === 'Envelope' ? state : forces;
+  const close = () => setOpen(false);
+
+  const selectorCard = (
+    label: string,
+    value: string,
+    options: readonly string[],
+    onChange: (nextValue: string) => void,
+    disabled: boolean,
+  ) => (
+    <SectionCard title={label} bodyClassName="pt-1.5">
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
+        aria-label={label}
+        className={dialogSelectClass}
+      >
+        {options.length === 0 ? <option value="">—</option> : null}
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+    </SectionCard>
+  );
+
+  const buildGlobalBar = () => (
+    <div className="flex flex-col gap-2.5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {selectorCard(
+          TRANSVERSE_GLOBAL_FIELDS.girder,
+          selectedGirder,
+          girderOptions,
+          onGirderPairChanged,
+          girderOptions.length === 0,
+        )}
+        {selectorCard(
+          TRANSVERSE_GLOBAL_FIELDS.loadCase,
+          selectedLoadCase,
+          loadCaseOptions,
+          onLoadCombinationChanged,
+          loadCaseOptions.length === 0,
+        )}
+      </div>
+
+      <DialogTabs
+        tabs={TRANSVERSE_TABS}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Transverse member design tabs"
+        idBase="transverse-tabs"
+        getPanelId={panelIdFor}
+        size="sm"
+      />
+    </div>
+  );
+
+  const emptyTitle =
+    state.status === 'error'
+      ? 'Unable to load transverse design results.'
+      : !selectedGirder || !selectedLoadCase
+        ? 'Select a girder pair and load combination.'
+        : 'Transverse design results are unavailable.';
+
+  const emptyMessage =
+    !selectedGirder ? 'No girder pairs are available.' :
+    state.status !== 'ready'
+      ? state.message
+      : TRANSVERSE_EMPTY_MESSAGES.noResults(
+          selectedGirder,
+          selectedLoadCase,
+        );
+
+  return (
+    <DialogShell
+      title={TRANSVERSE_DIALOG_TITLE}
+      onClose={close}
+      width={TRANSVERSE_DIALOG_SIZE.width}
+      height={TRANSVERSE_DIALOG_SIZE.height}
+      minWidth={TRANSVERSE_DIALOG_SIZE.minWidth}
+      minHeight={TRANSVERSE_DIALOG_SIZE.minHeight}
+      header={buildGlobalBar()}
+      headerClassName="pb-0"
+      footer={<div className="h-5" />}
+      footerClassName="h-5 min-h-0 border-t border-accent bg-surface p-0"
+    >
+      {state.status === 'ready' ? TRANSVERSE_TABS.map(({ id }) => (
+        <div key={id} hidden={id !== activeTab}>
+          <TransverseTabPanel
+            tab={id}
+            girderPair={selectedGirder}
+            data={state.data[id]}
+            checkRows={checks.status === 'ready' ? checks.data[id].results : []}
+            checkMessage={checks.status === 'ready' ? undefined : checks.message}
+            panelId={panelIdFor(id)}
+            labelledBy={tabIdFor(id)}
+          />
+        </div>
+      )) : (
+        <div
+          id={panelIdFor(activeTab)}
+          role="tabpanel"
+          aria-labelledby={tabIdFor(activeTab)}
+        >
+          <DialogEmptyState title={emptyTitle}>{emptyMessage}</DialogEmptyState>
+        </div>
+      )}
+    </DialogShell>
   );
 };

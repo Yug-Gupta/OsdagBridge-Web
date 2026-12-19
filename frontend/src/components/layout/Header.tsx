@@ -1,6 +1,8 @@
 /**
  * Header.tsx
- * Application menu bar styled with Tailwind CSS utility classes.
+ *
+ * Expose workbench menus, view controls and design actions.
+ * Desktop reference: ui/template_page.py (CustomWindow.create_menu_bar_items).
  */
 
 import React, { useEffect, useRef, useState } from 'react';

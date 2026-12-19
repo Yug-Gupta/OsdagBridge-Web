@@ -2,8 +2,8 @@
  * DockPrimitives.tsx
  *
  * Reusable structural primitives shared by the Input Dock and Output Dock.
- * These mirror the desktop QGroupBox / collapsible container widgets so both
- * docks share one implementation and appearance.
+ * Desktop references: ui/docks/input_dock.py (InputDock) and
+ * ui/docks/output_dock.py (OutputDock).
  */
 
 import React from 'react';

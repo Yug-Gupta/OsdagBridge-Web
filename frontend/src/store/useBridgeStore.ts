@@ -1,21 +1,10 @@
 /**
  * useBridgeStore.ts
  *
- * Zustand store for the OsdagBridge frontend.
- * Manages UI state for the input dock, output dock, log dock, and shared layout.
- *
- * Constants loading behaviour:
- *   - On mount, fetchSchema() first calls fetchConstants() to load all KEY_* and
- *     TYPE_* values from GET /api/v1/constants (the single source of truth).
- *   - If constants fail to load, constantsError is set and the app shows a clear
- *     error state — no hardcoded fallback constants are used silently.
- *   - Schema is loaded after constants so normalizeSchemaPayload can use real keys.
- *
- * Schema loading behaviour:
- *   - On mount, fetchSchema() attempts to load the bridge input schema from the backend.
- *   - If the backend is unreachable, schemaError is set and schema stays empty.
- *   - No static fallback schema is used; the input dock shows an error state instead.
+ * Manage workbench state and map design results to dock selections and dialog visibility.
+ * Desktop reference: ui/docks/output_dock.py (OutputDock.refresh_member_dropdown and refresh_loadcase_dropdowns).
  */
+
 import { create } from 'zustand';
 import { UIFieldSchema, BridgeConstants } from '../types/schema';
 import {
@@ -93,7 +82,7 @@ interface BridgeState {
   designMember: string | null;
   designLoadCase: string | null;
   dcrValues: Record<string, number> | null;
-  /** Null until a design run has completed and returned results. */
+  /** The initial mock results are replaced when design data is loaded. */
   srcValues: Record<string, number> | null;
   analysisMembers: string[];
   designMembers: string[];
@@ -295,7 +284,7 @@ export const useBridgeStore = create<BridgeState>((set, get) => ({
   },
 
   fetchSchema: async () => {
-    // Step 1: ensure constants are loaded (single source of truth).
+    // Schema normalization depends on the backend field keys.
     if (!get().constants) {
       await get().fetchConstants();
     }
@@ -313,7 +302,6 @@ export const useBridgeStore = create<BridgeState>((set, get) => ({
       return;
     }
 
-    // Step 2: load schema using the now-available constants.
     set({ schemaLoading: true, schemaError: null });
     try {
       // Failure here propagates to the catch block and leaves the input dock
@@ -467,7 +455,7 @@ export const useBridgeStore = create<BridgeState>((set, get) => ({
       [];
     const loadcasesList = Array.isArray(rawLoadCases) ? rawLoadCases.map(String) : [];
 
-    // Filter only entries not containing "at global position" (matching desktop)
+    // Position-specific results do not represent selectable load cases.
     const filteredLoadCases = loadcasesList.filter(
       (lc) => !lc.toLowerCase().includes('at global position')
     );

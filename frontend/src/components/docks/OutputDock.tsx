@@ -1,6 +1,8 @@
 /**
  * OutputDock.tsx
- * Output dock component styled with Tailwind CSS utility classes.
+ *
+ * Bind analysis display options and design summaries to the current bridge results.
+ * Desktop reference: ui/docks/output_dock.py (OutputDock).
  */
 
 import React from 'react';
@@ -10,7 +12,6 @@ import { DockGroup, DockScrollArea, DockSection } from './DockPrimitives';
 import {
   dockFieldLabelClass,
   dockFieldLabelWidth,
-  dockGroupHeadingNormalClass,
   dockSelectClass,
 } from './dockStyles';
 
@@ -74,7 +75,7 @@ export const OutputDock: React.FC = () => {
   const isSuperstructureCollapsed = Boolean(outputCollapsedSections['superstructure']);
   const isSubstructureCollapsed = Boolean(outputCollapsedSections['substructure']);
 
-  // Warn user if design hasn't been run yet
+  // Guard actions that require a completed design.
   const requireDesign = (action: () => void) => {
     if (!requireDesignCheck()) {
       showInputErrorDialog('Please run the design first.', undefined, 'Run Design');
@@ -82,7 +83,7 @@ export const OutputDock: React.FC = () => {
     }
     action();
   };
-  void requireDesign; // kept for compatibility; buttons use isDesignAvailable directly
+  void requireDesign; // The current buttons read isDesignAvailable directly.
 
   return (
     <div className="osdag-output-dock flex w-full md:w-auto h-auto md:h-full max-h-[42vh] md:max-h-none relative z-10 shrink-0">
@@ -114,7 +115,7 @@ export const OutputDock: React.FC = () => {
         </div>
       ) : (
         <>
-          {/* ── 1. Toggle Strip on Left of Output Dock ───────────────────────── */}
+          {/* Toggle Strip on Left of Output Dock */}
           <div
             className="w-1.5 min-w-[6px] bg-accent h-full flex items-center justify-center relative cursor-pointer select-none shrink-0"
             onClick={toggleOutputDock}
@@ -134,13 +135,13 @@ export const OutputDock: React.FC = () => {
             </button>
           </div>
 
-          {/* ── 2. Content Container (Output Panel) ─────────────────────────── */}
+          {/* Content Container (Output Panel) */}
           <aside
             aria-label="Bridge Design Outputs"
             className="w-full md:w-[340px] md:min-w-[340px] max-h-[42vh] md:max-h-none bg-surface border-l border-border h-full flex flex-col overflow-hidden"
           >
             <div className="p-2 flex flex-col h-full w-full min-w-0 md:min-w-[310px] box-border">
-              {/* ── Top Bar ─────────────────────────────────── */}
+              {/* Top Bar */}
               <div className="flex items-center mb-[15px]">
                 <button
                   type="button"
@@ -150,17 +151,17 @@ export const OutputDock: React.FC = () => {
                 </button>
               </div>
 
-              {/* ── Scroll Area ─────────────────────────── */}
+              {/* Scroll Area */}
               <DockScrollArea ariaLabel="Analysis and design results">
                 <div className="flex flex-col gap-3 pb-2">
-                  {/* ─── SECTION 1: Superstructure ──────────── */}
+                  {/* Superstructure */}
                   <DockSection
                     title="Superstructure"
                     collapsed={isSuperstructureCollapsed}
                     onToggle={() => toggleOutputSection('superstructure')}
                     bodyClassName="flex flex-col gap-2.5"
                   >
-                    {/* ── 1.1 Girder Analysis Results Group ─────────────────── */}
+                    {/* Girder Analysis Results Group */}
                     <DockGroup title="Girder Analysis Results">
                       {/* Member Dropdown */}
                       <div className="flex items-center justify-between gap-3 mb-2 min-h-[28px]">
@@ -199,22 +200,22 @@ export const OutputDock: React.FC = () => {
                       </div>
 
                       {/* 3x3 Force Component Radio Grid */}
-                      <div className="grid grid-cols-3 gap-1 py-1.5 border-t border-b border-border-subtle my-1.5">
+                      <div className="grid grid-cols-3 gap-2 py-2">
                         {FORCE_COLUMNS.map((col, cIdx) => (
                           <div key={cIdx} className="flex flex-col gap-1 items-center">
                             {col.map((item) => (
                               <label
                                 key={item.key}
-                                className="flex items-center justify-center gap-1.5 text-[11px] cursor-pointer select-none w-full py-0.5 text-main"
+                                className="flex w-12 cursor-pointer select-none items-center gap-2 py-1 text-xs text-main"
                               >
                                 <input
                                   type="radio"
                                   name="force_radio_grid"
                                   checked={Boolean(analysisForce && analysisForce === item.key)}
                                   onChange={() => setAnalysisForce(item.key)}
-                                  className="accent-accent cursor-pointer"
+                                  className="size-[17px] shrink-0 cursor-pointer appearance-none rounded-full border-2 border-neutral-400 bg-input checked:border-[4px] checked:border-green-700 focus-visible:outline-accent"
                                 />
-                                <span className={analysisForce === item.key ? 'font-bold' : 'font-normal'}>
+                                <span className='font-normal'>
                                   {item.label}
                                 </span>
                               </label>
@@ -223,56 +224,25 @@ export const OutputDock: React.FC = () => {
                         ))}
                       </div>
 
-                      {/* Display Values Checkboxes */}
+                      {/* Display Values uses the desktop check mark from resources/vectors/checked.svg. */}
                       <DockGroup
                         title="Display Values"
-                        titleClassName={dockGroupHeadingNormalClass}
                         className="mt-3"
                       >
-                        <div className="flex gap-4 mb-1">
-                          <label className="flex items-center gap-1.5 text-[11px] cursor-pointer select-none text-main">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(analysisDisplayOptions?.Max)}
-                              onChange={() => toggleAnalysisDisplayOption('Max')}
-                              className="accent-accent cursor-pointer"
-                            />
-                            <span>Max</span>
-                          </label>
-                          <label className="flex items-center gap-1.5 text-[11px] cursor-pointer select-none text-main">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(analysisDisplayOptions?.Min)}
-                              onChange={() => toggleAnalysisDisplayOption('Min')}
-                              className="accent-accent cursor-pointer"
-                            />
-                            <span>Min</span>
-                          </label>
-                        </div>
-                        <div className="flex gap-4">
-                          <label className="flex items-center gap-1.5 text-[11px] cursor-pointer select-none text-main">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(analysisDisplayOptions?.All)}
-                              onChange={() => toggleAnalysisDisplayOption('All')}
-                              className="accent-accent cursor-pointer"
-                            />
-                            <span>All</span>
-                          </label>
-                          <label className="flex items-center gap-1.5 text-[11px] cursor-pointer select-none text-main">
-                            <input
-                              type="checkbox"
-                              checked={Boolean(analysisDisplayOptions?.Summary)}
-                              onChange={() => toggleAnalysisDisplayOption('Summary')}
-                              className="accent-accent cursor-pointer"
-                            />
-                            <span>Summary</span>
-                          </label>
+                        <div className="grid w-fit grid-cols-[auto_auto] gap-x-3 gap-y-1.5">
+                          {(['Max', 'Min', 'All', 'Summary'] as const).map(option => (
+                            <label key={option} className="flex cursor-pointer items-center gap-1.5 text-xs text-main">
+                              <input type="checkbox" checked={Boolean(analysisDisplayOptions?.[option])}
+                                onChange={() => toggleAnalysisDisplayOption(option)}
+                                className="size-[17px] shrink-0 appearance-none rounded-[3px] border border-input-border bg-input bg-center bg-no-repeat bg-[length:17px_17px] checked:bg-[url('/vectors/checked.svg')] focus-visible:outline-accent" />
+                              {option}
+                            </label>
+                          ))}
                         </div>
                       </DockGroup>
                     </DockGroup>
 
-                    {/* ── 1.2 Girder Design Group ─────────────────── */}
+                    {/* Girder Design Group */}
                     <DockGroup title="Girder Design">
                       {/* Member Dropdown */}
                       <div className="flex items-center justify-between gap-3 mb-2 min-h-[28px]">
@@ -334,7 +304,7 @@ export const OutputDock: React.FC = () => {
                       </button>
                     </DockGroup>
 
-                    {/* ── 1.3 Transverse Design Group ───────────────────────── */}
+                    {/* Transverse Design Group */}
                     <DockGroup title="Transverse Design">
                       <button
                         type="button"
@@ -347,7 +317,7 @@ export const OutputDock: React.FC = () => {
                       </button>
                     </DockGroup>
 
-                    {/* ── 1.4 Deck Design Group ─────────────────────────────── */}
+                    {/* Deck Design Group */}
                     <DockGroup title="Deck Design">
                       <button
                         type="button"
@@ -361,7 +331,7 @@ export const OutputDock: React.FC = () => {
                     </DockGroup>
                   </DockSection>
 
-                  {/* ─── SECTION 2: Substructure ────────────── */}
+                  {/* Substructure */}
                   <DockSection
                     title="Substructure"
                     collapsed={isSubstructureCollapsed}
@@ -370,7 +340,7 @@ export const OutputDock: React.FC = () => {
                 </div>
               </DockScrollArea>
 
-              {/* ── 3. Bottom Action Buttons ──────────────── */}
+              {/* Bottom Action Buttons */}
               <div className="flex gap-2 mt-[15px] shrink-0">
                 <button
                   type="button"
