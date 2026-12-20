@@ -7,13 +7,12 @@ from hashlib import sha256
 import json
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from osdagbridge_core import RESOURCE_DIR
-from osdagbridge_core.utils import common as c
-from osdagbridge_core.utils.codes.irc6_2017 import IRC6_2017
 
 router = APIRouter(prefix="/materials", tags=["Materials"])
 
 def _locate_resource_file(file_name: str) -> Path:
+    from osdagbridge_core import RESOURCE_DIR
+
     # Resolve the installed Core package, including editable installs.
     return RESOURCE_DIR / file_name
 
@@ -70,6 +69,8 @@ def _load_steel_material_values_from_db():
 
 
 def _material_fields(template, properties):
+    from osdagbridge_core.utils import common as c
+
     return [{
         "id": getattr(c, f"KEY_MATERIAL_{template}_{name}"),
         "label": getattr(c, f"DISP_MATERIAL_{template}_{name}"),
@@ -80,6 +81,8 @@ def _material_fields(template, properties):
 
 @lru_cache(maxsize=1)
 def _catalogue_payload(database_signature):
+    from osdagbridge_core.utils.codes.irc6_2017 import IRC6_2017
+
     # The signature invalidates changed DB data; updating Core Python code requires a server restart.
     steel = _load_steel_material_values_from_db()
     concrete = _load_concrete_grade_values_from_db()
